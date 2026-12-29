@@ -2,7 +2,7 @@ import type { BrandAssets, CategoryConfig, ExportFormat } from "../types/studio"
 import { DEFAULT_CATEGORIES, DEFAULT_WHATSAPP } from "./studioLogic";
 
 const STORAGE_KEYS = {
-  categories: "1souvenir_studio_categories_v1",
+  categories: "1souvenir_studio_categories_v2",
   brandAssets: "1souvenir_studio_brand_assets_v1",
   exportFormat: "1souvenir_studio_export_format_v1",
 } as const;

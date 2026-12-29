@@ -71,7 +71,7 @@ function createInitialProduct(
   label = "Produk 1",
   sequenceOffset = 1
 ): ProductBatchItem {
-  const first = categories[0] ?? { code: "PK", name: "Plakat Kayu", lastNumber: 821 };
+  const first = categories[0] ?? { code: "PK", name: "Plakat Kayu", lastNumber: 859 };
   return {
     id,
     label,

@@ -26,17 +26,30 @@ test("detectProductFromFilenames classifies Plakat Kayu Logam as PK and strips v
   );
 });
 
-test("detectProductFromFilenames accurately identifies Akrilik, Kristal, Logam, Resin, Piala, Miniatur, Medali", () => {
+test("detectProductFromFilenames accurately identifies all 20 official plakatpiala.com categories", () => {
+  assert.equal(DEFAULT_CATEGORIES.length, 20);
+
   const cases: Array<[string, string]> = [
+    ["Plakat Kayu - BPK Perwakilan Bengkulu - Depan.jpg", "PK"],
     ["Plakat Akrilik - Pertamina Hulu Rokan - Depan.jpg", "PA"],
+    ["Plakat Kayu Akrilik Ucapan Terima Kasih Direksi.jpg", "PAK"],
+    ["Plakat Frame Bingkai - Pemkab Sleman.jpg", "PF"],
+    ["Plakat Akrilik Pen Holder Fakultas Teknik.jpg", "PJH"],
     ["2026-1225 - Plakat Kristal 3D - Bank Indonesia - Utama.png", "PKR"],
     ["Plakat Logam Kuningan - Kementerian Keuangan - 1.jpg", "PL"],
     ["Plakat_Resin_PLN_Nusantara_1.webp", "PR"],
-    ["Plakat Frame Bingkai - Pemkab Sleman.jpg", "PB"],
-    ["Piala Bergilir Turnamen Golf 2026 - Depan.jpg", "PI"],
-    ["Miniatur Kapal Tanker - PT Pelindo - 1.jpg", "MN"],
-    ["Medali Wisuda UGM 2026.jpg", "MD"],
-    ["Souvenir Tumbler Grafir Bank Mandiri.jpg", "SV"],
+    ["Piala Penghargaan Karyawan Terbaik 2026.jpg", "PP"],
+    ["Piala Bergilir Bupati Sleman 2026 - Depan.jpg", "TB"],
+    ["Piala Golf Turnamen Nusantara 2026.jpg", "TG"],
+    ["Piala Olahraga Futsal Antar Instansi.jpg", "TO"],
+    ["Piala MTQ Nasional Tingkat Provinsi.jpg", "MTQ"],
+    ["Miniatur Kapal Tanker - PT Pelindo - 1.jpg", "SM"],
+    ["Medali Wisuda UGM 2026.jpg", "MED"],
+    ["Pin Emblem Logo Kementerian.jpg", "PIN"],
+    ["Papan Nama Akrilik Meja Direktur.jpg", "PRA"],
+    ["Kerajinan Logam Kuningan Ukir.jpg", "KL"],
+    ["Kalung Rektor Wisuda Universitas.jpg", "KR"],
+    ["Gift Box Beludru Corporate Gift Mandiri.jpg", "GC"],
   ];
 
   for (const [name, expectedCode] of cases) {

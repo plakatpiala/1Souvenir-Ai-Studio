@@ -15,16 +15,26 @@ export const CANVAS_HEIGHT = 1250;
 export const DEFAULT_WHATSAPP = "0851 5888 7675";
 
 export const DEFAULT_CATEGORIES: CategoryConfig[] = [
-  { code: "PK", name: "Plakat Kayu", lastNumber: 821 },
-  { code: "PA", name: "Plakat Akrilik", lastNumber: 410 },
-  { code: "PKR", name: "Plakat Kristal", lastNumber: 205 },
-  { code: "PL", name: "Plakat Logam", lastNumber: 318 },
-  { code: "PR", name: "Plakat Resin", lastNumber: 144 },
-  { code: "PB", name: "Plakat Frame / Bingkai", lastNumber: 92 },
-  { code: "PI", name: "Piala", lastNumber: 512 },
-  { code: "MN", name: "Miniatur", lastNumber: 185 },
-  { code: "MD", name: "Medali", lastNumber: 260 },
-  { code: "SV", name: "Souvenir Lain", lastNumber: 110 },
+  { code: "PK", name: "Plakat Kayu", lastNumber: 859 },
+  { code: "PA", name: "Plakat Akrilik", lastNumber: 958 },
+  { code: "PAK", name: "Plakat Kayu Akrilik", lastNumber: 415 },
+  { code: "PF", name: "Plakat Bingkai / Frame", lastNumber: 366 },
+  { code: "PJH", name: "Plakat Jam & Pen Holder", lastNumber: 323 },
+  { code: "PKR", name: "Plakat Kristal", lastNumber: 365 },
+  { code: "PL", name: "Plakat Logam", lastNumber: 489 },
+  { code: "PR", name: "Plakat Resin", lastNumber: 370 },
+  { code: "PP", name: "Piala Penghargaan", lastNumber: 412 },
+  { code: "TB", name: "Piala Bergilir", lastNumber: 299 },
+  { code: "TG", name: "Piala Golf", lastNumber: 235 },
+  { code: "TO", name: "Piala Olahraga", lastNumber: 289 },
+  { code: "MTQ", name: "Piala MTQ", lastNumber: 249 },
+  { code: "SM", name: "Souvenir Miniatur", lastNumber: 682 },
+  { code: "MED", name: "Medali", lastNumber: 411 },
+  { code: "PIN", name: "Pin & Emblem", lastNumber: 263 },
+  { code: "PRA", name: "Produk Akrilik", lastNumber: 232 },
+  { code: "KL", name: "Kerajinan Logam", lastNumber: 225 },
+  { code: "KR", name: "Kalung Rektor", lastNumber: 204 },
+  { code: "GC", name: "Corporate Gift / Gift Box", lastNumber: 210 },
 ];
 
 export const DEFAULT_TEMPLATE_CONFIG: TemplateConfig = {

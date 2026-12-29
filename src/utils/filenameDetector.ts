@@ -19,21 +19,44 @@ const LEADING_DATE_OR_JOB_REGEX = /^(?:20\d{2}[\s.-]?\d{2,4}(?:[\s.-]?\d{2})?|\d
 
 const TRAILING_RANDOM_HASH_REGEX = /[\s_-]+[0-9a-f]{6,10}$/i;
 
+const HIGH_PRIORITY_SUBTYPE_RULES: Array<{
+  pattern: RegExp;
+  preferredCodes: string[];
+  nameHints: string[];
+}> = [
+  // Specialized subtypes that may also contain "Plakat Akrilik" or "Plakat Kayu" in their title
+  {
+    pattern: /\b(pen\s*holder|plakat\s+jam|jam\s+meja)\b/i,
+    preferredCodes: ["PJH"],
+    nameHints: ["pen holder", "jam"],
+  },
+  {
+    pattern: /\b(plakat\s+)?(kayu\s+akrilik|akrilik\s+kayu)\b/i,
+    preferredCodes: ["PAK"],
+    nameHints: ["kayu akrilik"],
+  },
+  {
+    pattern: /\b(plakat|souvenir)\s+(frame|bingkai|pigura)\b/i,
+    preferredCodes: ["PF"],
+    nameHints: ["bingkai", "frame"],
+  },
+];
+
 const KEYWORD_RULES: Array<{
   pattern: RegExp;
   preferredCodes: string[];
   nameHints: string[];
 }> = [
-  // Multi-word plaque types first so "Plakat Kayu Logam" matches PK (Plakat Kayu), not PL
+  // Multi-word plaque types so "Plakat Kayu Logam" matches PK (Plakat Kayu), not PL
   {
     pattern: /\bplakat\s+kayu\b/i,
     preferredCodes: ["PK"],
-    nameHints: ["kayu"],
+    nameHints: ["plakat kayu", "kayu"],
   },
   {
     pattern: /\bplakat\s+(akrilik|acrylic)\b/i,
     preferredCodes: ["PA"],
-    nameHints: ["akrilik", "acrylic"],
+    nameHints: ["plakat akrilik", "akrilik"],
   },
   {
     pattern: /\bplakat\s+(kristal|crystal)\b/i,
@@ -46,41 +69,89 @@ const KEYWORD_RULES: Array<{
     nameHints: ["resin", "fiber"],
   },
   {
-    pattern: /\bplakat\s+(frame|bingkai|pigura)\b/i,
-    preferredCodes: ["PB"],
-    nameHints: ["frame", "bingkai"],
-  },
-  {
     pattern: /\bplakat\s+(logam|kuningan|timah|stainless|metal|cor)\b/i,
     preferredCodes: ["PL"],
-    nameHints: ["logam", "kuningan"],
+    nameHints: ["plakat logam", "logam"],
   },
-  // Specific product categories
+  // Specific trophy / piala subcategories before generic Piala Penghargaan (PP)
+  {
+    pattern: /\b((piala|trofi|trophy)\s+mtq|\bmtq\b)\b/i,
+    preferredCodes: ["MTQ"],
+    nameHints: ["mtq"],
+  },
+  {
+    pattern: /\b((piala|trofi|trophy)\s+bergilir|bergilir)\b/i,
+    preferredCodes: ["TB"],
+    nameHints: ["bergilir"],
+  },
+  {
+    pattern: /\b((piala|trofi|trophy)\s+golf|\bgolf\b)\b/i,
+    preferredCodes: ["TG"],
+    nameHints: ["golf"],
+  },
+  {
+    pattern:
+      /\b((piala|trofi|trophy)\s+(olahraga|sport|futsal|sepak\s*bola|badminton|basket|voli|tenis)|olahraga)\b/i,
+    preferredCodes: ["TO"],
+    nameHints: ["olahraga"],
+  },
   {
     pattern: /\b(piala|trofi|trophy)\b/i,
-    preferredCodes: ["PI"],
-    nameHints: ["piala", "trofi"],
+    preferredCodes: ["PP"],
+    nameHints: ["piala", "penghargaan"],
+  },
+  // Specific non-plaque categories
+  {
+    pattern: /\b(medali|medal)\b/i,
+    preferredCodes: ["MED"],
+    nameHints: ["medali"],
   },
   {
-    pattern: /\b(miniatur|miniature|replika)\b/i,
-    preferredCodes: ["MN"],
+    pattern: /\b(miniatur|miniature|replika|helm\s+ukir)\b/i,
+    preferredCodes: ["SM"],
     nameHints: ["miniatur"],
   },
   {
-    pattern: /\b(medali|medal)\b/i,
-    preferredCodes: ["MD"],
-    nameHints: ["medali"],
+    pattern: /\b(pin|emblem|lencana)\b/i,
+    preferredCodes: ["PIN"],
+    nameHints: ["pin", "emblem"],
+  },
+  {
+    pattern: /\b(produk\s+akrilik|name\s*tag|papan\s+nama(\s+akrilik)?)\b/i,
+    preferredCodes: ["PRA"],
+    nameHints: ["produk akrilik"],
+  },
+  {
+    pattern: /\bkerajinan\s+logam\b/i,
+    preferredCodes: ["KL"],
+    nameHints: ["kerajinan logam"],
+  },
+  {
+    pattern: /\b(kalung\s+rektor|gordon\s+wisuda)\b/i,
+    preferredCodes: ["KR"],
+    nameHints: ["kalung rektor"],
+  },
+  {
+    pattern:
+      /\b(corporate\s+gift|gift\s*box|gift\s*set|gantungan\s+kunci|box\s+(beludru|bludru|hard\s*carton|kulit))\b/i,
+    preferredCodes: ["GC"],
+    nameHints: ["corporate gift", "gift box"],
   },
   // Single material keywords fallback
   {
+    pattern: /\b(frame|bingkai|pigura)\b/i,
+    preferredCodes: ["PF"],
+    nameHints: ["bingkai", "frame"],
+  },
+  {
     pattern: /\b(kayu|wood|wooden|bludru)\b/i,
     preferredCodes: ["PK"],
-    nameHints: ["kayu"],
+    nameHints: ["plakat kayu", "kayu"],
   },
   {
     pattern: /\b(akrilik|acrylic)\b/i,
     preferredCodes: ["PA"],
-    nameHints: ["akrilik", "acrylic"],
+    nameHints: ["plakat akrilik", "akrilik"],
   },
   {
     pattern: /\b(kristal|crystal)\b/i,
@@ -93,24 +164,19 @@ const KEYWORD_RULES: Array<{
     nameHints: ["resin", "fiber"],
   },
   {
-    pattern: /\b(frame|bingkai|pigura)\b/i,
-    preferredCodes: ["PB"],
-    nameHints: ["frame", "bingkai"],
-  },
-  {
     pattern: /\b(logam|kuningan|timah|stainless|metal)\b/i,
     preferredCodes: ["PL"],
-    nameHints: ["logam"],
+    nameHints: ["plakat logam", "logam"],
   },
   {
-    pattern: /\b(souvenir|suvenir|tumbler|mug|pin|lencana|gantungan|notebook|jam\s+meja|gift\s*set)\b/i,
-    preferredCodes: ["SV"],
-    nameHints: ["souvenir"],
+    pattern: /\b(souvenir|suvenir|tumbler|mug|notebook)\b/i,
+    preferredCodes: ["GC"],
+    nameHints: ["corporate gift", "gift"],
   },
 ];
 
 const PRODUCT_TYPE_SEGMENT_REGEX =
-  /\b(plakat|piala|trofi|trophy|miniatur|medali|souvenir|suvenir|vandel|frame|bingkai|box|kotak)\b/i;
+  /\b(plakat|piala|trofi|trophy|miniatur|medali|souvenir|suvenir|vandel|frame|bingkai|box|kotak|pin|emblem|kalung|kerajinan|name\s*tag|papan\s+nama|pen\s*holder|gift)\b/i;
 
 export function normalizeFilenameStem(filename: string): string {
   const withoutExt = filename.replace(/\.[^.]+$/, "");
@@ -221,7 +287,7 @@ export function detectProductFromFilenames(
   const safeCategories =
     categories.length > 0
       ? categories
-      : [{ code: "PK", name: "Plakat Kayu", lastNumber: 821 }];
+      : [{ code: "PK", name: "Plakat Kayu", lastNumber: 859 }];
 
   const normalizedNames = fileNames.map(normalizeFilenameStem).filter(Boolean);
   const normalizedLabel = groupLabel ? normalizeFilenameStem(groupLabel) : "";
@@ -233,20 +299,33 @@ export function detectProductFromFilenames(
 
   let matchedCategory: CategoryConfig | undefined;
 
-  // 1. Check custom category exact name match first (longest name wins, e.g. "Plakat Kayu" over "Plakat")
-  const sortedByNameLen = [...safeCategories].sort((a, b) => b.name.length - a.name.length);
-  for (const cat of sortedByNameLen) {
-    const cleanCatName = cat.name.replace(/\s*\/\s*/g, " ").trim();
-    if (cleanCatName.length >= 4) {
-      const escaped = cleanCatName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${escaped}\\b`, "i").test(searchCorpus)) {
-        matchedCategory = cat;
+  // 1. Check high-priority specialized subtype rules first (e.g. "Plakat Akrilik Pen Holder" -> PJH)
+  for (const rule of HIGH_PRIORITY_SUBTYPE_RULES) {
+    if (rule.pattern.test(searchCorpus)) {
+      const found = findCategory(safeCategories, rule.preferredCodes, rule.nameHints);
+      if (found) {
+        matchedCategory = found;
         break;
       }
     }
   }
 
-  // 2. Check structured material/type keyword rules
+  // 2. Check custom/official category exact name match (longest name wins, e.g. "Plakat Kayu" over "Plakat")
+  if (!matchedCategory) {
+    const sortedByNameLen = [...safeCategories].sort((a, b) => b.name.length - a.name.length);
+    for (const cat of sortedByNameLen) {
+      const cleanCatName = cat.name.replace(/\s*\/\s*/g, " ").trim();
+      if (cleanCatName.length >= 4) {
+        const escaped = cleanCatName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (new RegExp(`\\b${escaped}\\b`, "i").test(searchCorpus)) {
+          matchedCategory = cat;
+          break;
+        }
+      }
+    }
+  }
+
+  // 3. Check structured material/type keyword rules
   if (!matchedCategory) {
     for (const rule of KEYWORD_RULES) {
       if (rule.pattern.test(searchCorpus)) {

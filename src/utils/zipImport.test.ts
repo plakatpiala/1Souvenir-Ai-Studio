@@ -126,7 +126,7 @@ test("groupImageEntriesIntoSets accurately groups and classifies all 22 real 1SO
         DEFAULT_CATEGORIES
       ).categoryCode
   );
-  assert.deepEqual(detectedCodes, ["MD", "PB", "PB", "PK", "MD", "PL", "PA", "PA", "PK"]);
+  assert.deepEqual(detectedCodes, ["MED", "PF", "PF", "PK", "MED", "PL", "PA", "PA", "PK"]);
 
   // Verify front / top main shots are promoted to Slot 0
   assert.ok(groups[0].items[0].name.endsWith("Tampak Atas.JPG"));

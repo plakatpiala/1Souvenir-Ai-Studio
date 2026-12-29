@@ -15,14 +15,24 @@ export interface CategoryItem {
 const DEFAULT_CATEGORY_ITEMS: CategoryItem[] = [
   { code: "PK", name: "Plakat Kayu" },
   { code: "PA", name: "Plakat Akrilik" },
+  { code: "PAK", name: "Plakat Kayu Akrilik" },
+  { code: "PF", name: "Plakat Bingkai / Frame" },
+  { code: "PJH", name: "Plakat Jam & Pen Holder" },
   { code: "PKR", name: "Plakat Kristal" },
   { code: "PL", name: "Plakat Logam" },
   { code: "PR", name: "Plakat Resin" },
-  { code: "PB", name: "Plakat Frame/Bingkai" },
-  { code: "PI", name: "Piala" },
-  { code: "MN", name: "Miniatur" },
-  { code: "MD", name: "Medali" },
-  { code: "SV", name: "Souvenir Lain" },
+  { code: "PP", name: "Piala Penghargaan" },
+  { code: "TB", name: "Piala Bergilir" },
+  { code: "TG", name: "Piala Golf" },
+  { code: "TO", name: "Piala Olahraga" },
+  { code: "MTQ", name: "Piala MTQ" },
+  { code: "SM", name: "Souvenir Miniatur" },
+  { code: "MED", name: "Medali" },
+  { code: "PIN", name: "Pin & Emblem" },
+  { code: "PRA", name: "Produk Akrilik" },
+  { code: "KL", name: "Kerajinan Logam" },
+  { code: "KR", name: "Kalung Rektor" },
+  { code: "GC", name: "Corporate Gift / Gift Box" },
 ];
 
 export function isValidImagePayload(item: unknown): item is ImagePayload {
@@ -125,17 +135,27 @@ export async function analyzeProductSetWithGemini(
 Daftar kode kategori yang tersedia:
 ${categoryListText}
 
-Panduan klasifikasi standar 1SOUVENIR:
+Panduan klasifikasi standar 1SOUVENIR (20 kode resmi):
 - "PK" (Plakat Kayu): badan utama papan kayu solid/MDF/batik/lapis bludru (termasuk plakat kayu dengan ornamen atau cutout plat logam/kuningan di atas papan kayu atau berdiri di dalam kotak kayu/bludru).
 - "PA" (Plakat Akrilik): lembaran akrilik bening/berwarna potongan laser atau cetak UV print full-color pada dudukan resin/kayu/akrilik.
-- "PB" (Plakat Frame/Bingkai): plakat berbentuk bingkai/pigura shadow-box kayu/hitam yang membingkai relief/siluet/logo di dalam kotak atau berdiri sendiri.
-- "PL" (Plakat Logam): fokus utama adalah patung/relief logam cor tebal (krom/kuningan/emas/perak) atau badan utama dominan logam.
+- "PAK" (Plakat Kayu Akrilik): plakat kombinasi dominan papan/dudukan kayu solid dan badan akrilik bening/berwarna.
+- "PF" (Plakat Bingkai / Frame): plakat berbentuk bingkai/pigura shadow-box atau souvenir frame yang membingkai relief/siluet/logo.
+- "PJH" (Plakat Jam & Pen Holder): plakat meja dengan jam analog terpasang dan/atau tempat pulpen (pen holder).
 - "PKR" (Plakat Kristal): kaca kristal optik bening tebal, tepi bevel berkilau, sering dengan grafir laser 3D di dalam.
+- "PL" (Plakat Logam): fokus utama adalah patung/relief logam cor tebal (krom/kuningan/emas/perak) atau badan utama dominan logam.
 - "PR" (Plakat Resin): bahan fiber/resin cor bening atau solid cetak 3D/custom.
-- "PI" (Piala): trofi/piala bertangkai atau cawan penghargaan.
-- "MN" (Miniatur): replika miniatur gedung, alat berat, kapal, menara, monumen, atau mesin.
-- "MD" (Medali): keping medali logam emas/perak/perunggu dengan tali/pita lanyard (satuan atau set 3 medali).
-- "SV" (Souvenir Lain): souvenir selain kategori di atas.
+- "PP" (Piala Penghargaan): trofi/piala penghargaan umum untuk korporat/acara/instansi.
+- "TB" (Piala Bergilir): piala bergilir berukuran besar/bertingkat dengan dudukan luas.
+- "TG" (Piala Golf): piala/trofi bertema golf (bola golf, stik golf, pegolf).
+- "TO" (Piala Olahraga): piala/trofi turnamen olahraga (sepak bola, futsal, badminton, basket, dll).
+- "MTQ" (Piala MTQ): piala bertema islami/kaligrafi/kubah masjid untuk lomba MTQ/STQ.
+- "SM" (Souvenir Miniatur): replika miniatur gedung, alat berat, kapal, crane, jembatan, kendaraan, pertambangan, mesin, rumah, atau helm ukir.
+- "MED" (Medali): keping medali logam emas/perak/perunggu dengan tali/pita lanyard (satuan atau set 3 medali).
+- "PIN" (Pin & Emblem): pin kerah, lencana, atau emblem logam.
+- "PRA" (Produk Akrilik): produk akrilik non-plakat seperti name tag atau papan nama meja akrilik.
+- "KL" (Kerajinan Logam): karya kerajinan tangan/hiasan logam selain plakat/miniatur.
+- "KR" (Kalung Rektor): kalung gordon/kalung rektor untuk perlengkapan wisuda.
+- "GC" (Corporate Gift / Gift Box): gift box (box beludru, hard carton, kulit), gantungan kunci, atau corporate gift lainnya.
 
 Keluarkan JSON ketat sesuai skema untuk FOTO PRODUK TARGET:
 1. "categoryCode": 1 kode kategori yang paling tepat dari daftar di atas.

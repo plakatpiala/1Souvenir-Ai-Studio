@@ -10,10 +10,10 @@ export interface FilenameDetectionResult {
 }
 
 const VIEW_SUFFIX_REGEX =
-  /^(kotak\s+terbuka(\s+tampak\s+depan)?|tampak\s+(depan|belakang|samping|serong|atas)|dalam\s+kemasan|detail(\s+(serong|depan|belakang|samping|kiri|kanan|logo|plat))?|utama|depan|belakang|samping|serong|kemasan|box|packaging|front|back|side|main|cover|hero|angle|foto\s*\d+|\d+[a-z]?|[a-z])$/i;
+  /^(kotak\s+terbuka(\s+tampak\s+depan)?|(set\s+)?tampak\s+(depan|belakang|samping|serong|atas)|dalam\s+(kemasan|kotak)|detail(\s+(serong|depan|belakang|samping|kiri|kanan|logo|plat))?|utama|depan|belakang|samping|serong|kemasan|box|packaging|front|back|side|main|cover|hero|angle|foto\s*\d+|\d+[a-z]?|[a-z])$/i;
 
 const TRAILING_SHOT_REGEX =
-  /[\s-]+(kotak\s+terbuka(?:\s+tampak\s+depan)?|tampak\s+(?:depan|belakang|samping|serong)|dalam\s+kemasan|detail(?:\s+(?:serong|depan|belakang|samping))?|utama|depan|belakang|samping|serong|kemasan|front|back|side|main|cover|foto\s*\d+|\d{1,2})$/i;
+  /[\s-]+(kotak\s+terbuka(?:\s+tampak\s+depan)?|(?:set\s+)?tampak\s+(?:depan|belakang|samping|serong|atas)|dalam\s+(?:kemasan|kotak)|detail(?:\s+(?:serong|depan|belakang|samping))?|utama|depan|belakang|samping|serong|kemasan|front|back|side|main|cover|foto\s*\d+|\d{1,2})$/i;
 
 const LEADING_DATE_OR_JOB_REGEX = /^(?:20\d{2}[\s.-]?\d{2,4}(?:[\s.-]?\d{2})?|\d{6,8})[\s-]+/;
 

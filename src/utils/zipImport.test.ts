@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { groupImageEntriesIntoSets, isSupportedImagePath } from "./zipImport";
+import { detectProductFromFilenames } from "./filenameDetector";
+import { DEFAULT_CATEGORIES } from "./studioLogic";
 
 test("isSupportedImagePath filters macOS junk, dotfiles, and non-images", () => {
   assert.equal(isSupportedImagePath("folder/plakat-1.JPG"), true);
@@ -86,3 +88,52 @@ test("groupImageEntriesIntoSets chunks flat generic filenames into sets of 3", (
   assert.equal(groups[1].label, "Produk 2");
   assert.equal(groups[2].label, "Produk 3");
 });
+
+test("groupImageEntriesIntoSets accurately groups and classifies all 22 real 1SOUVENIR Drive photos into 9 products", () => {
+  const realDriveFiles = [
+    "2026-1205 - Medali Emas - Lazismu Award 2026 - Detail Serong.JPG",
+    "2026-1205 - Medali Emas - Lazismu Award 2026 - Tampak Atas.JPG",
+    "2026-1205 - Plakat Bingkai Motif Tugu Songgolang - Kemendikdasmen BGTK Sulawesi Tengah - Kotak Terbuka.JPG",
+    "2026-1207 - Plakat Bingkai Motif Gedung - UNTAG Universitas 17 Agustus 1945 Surabaya - Depan.JPG",
+    "2026-1207 - Plakat Bingkai Motif Gedung - UNTAG Universitas 17 Agustus 1945 Surabaya - Detail Serong.JPG",
+    "2026-1209 - Plakat Kayu Motif Gedung dan Batik - Consulate General of the Republic of Indonesia - Kuching Sarawak Malaysia - Depan.JPG",
+    "2026-1209 - Plakat Kayu Motif Gedung dan Batik - Consulate General of the Republic of Indonesia - Kuching Sarawak Malaysia - Detail Serong.JPG",
+    "2026-1209 - Plakat Kayu Motif Gedung dan Batik - Consulate General of the Republic of Indonesia - Kuching Sarawak Malaysia - Kotak Terbuka.JPG",
+    "2026-1209 - Set Medali Emas Perak Perunggu - AML CTF Debate Competition 2026 - PPATK - Detail Serong.JPG",
+    "2026-1209 - Set Medali Emas Perak Perunggu - AML CTF Debate Competition 2026 - PPATK - Set Tampak Atas.JPG",
+    "2026-1215 - Plakat Logam Bingkai Gedung - Sekretariat Jenderal MPR Republik Indonesia - Dalam Kotak.JPG",
+    "2026-1215 - Plakat Logam Bingkai Gedung - Sekretariat Jenderal MPR Republik Indonesia - Detail Serong.JPG",
+    "2026-1215 - Plakat Logam Bingkai Gedung - Sekretariat Jenderal MPR Republik Indonesia - Tampak Belakang.JPG",
+    "2026-1219 - Plakat Akrilik - Plan Indonesia - Apresiasi Kemitraan Strategis PT Intersis Sejahtera Abadi - Dalam Kotak.JPG",
+    "2026-1219 - Plakat Akrilik - Plan Indonesia - Apresiasi Kemitraan Strategis PT Intersis Sejahtera Abadi - Detail Serong.JPG",
+    "2026-1219 - Plakat Akrilik - Plan Indonesia - Apresiasi Kemitraan Strategis PT Intersis Sejahtera Abadi - Tampak Depan.JPG",
+    "2026-1219 - Plakat Akrilik - PT PLN Nusantara Power Unit Pembangkitan Sambelia - Dalam Kotak.JPG",
+    "2026-1219 - Plakat Akrilik - PT PLN Nusantara Power Unit Pembangkitan Sambelia - Detail Serong.JPG",
+    "2026-1219 - Plakat Akrilik - PT PLN Nusantara Power Unit Pembangkitan Sambelia - Tampak Depan.JPG",
+    "2026-1223 - Plakat Kayu Logam dalam Kotak - BPK Perwakilan Provinsi Bengkulu - Dalam Kemasan.JPG",
+    "2026-1223 - Plakat Kayu Logam dalam Kotak - BPK Perwakilan Provinsi Bengkulu - Detail Serong.JPG",
+    "2026-1223 - Plakat Kayu Logam dalam Kotak - BPK Perwakilan Provinsi Bengkulu - Kotak Terbuka Tampak Depan.JPG",
+  ].map((name) => ({ path: `training ai/${name}`, name }));
+
+  const groups = groupImageEntriesIntoSets(realDriveFiles);
+  assert.equal(groups.length, 9);
+
+  const detectedCodes = groups.map(
+    (g) =>
+      detectProductFromFilenames(
+        g.items.map((i) => i.name),
+        g.label,
+        DEFAULT_CATEGORIES
+      ).categoryCode
+  );
+  assert.deepEqual(detectedCodes, ["MD", "PB", "PB", "PK", "MD", "PL", "PA", "PA", "PK"]);
+
+  // Verify front / top main shots are promoted to Slot 0
+  assert.ok(groups[0].items[0].name.endsWith("Tampak Atas.JPG"));
+  assert.ok(groups[3].items[0].name.endsWith("Depan.JPG"));
+  assert.ok(groups[4].items[0].name.endsWith("Set Tampak Atas.JPG"));
+  assert.ok(groups[6].items[0].name.endsWith("Tampak Depan.JPG"));
+  assert.ok(groups[7].items[0].name.endsWith("Tampak Depan.JPG"));
+  assert.ok(groups[8].items[0].name.endsWith("Kotak Terbuka Tampak Depan.JPG"));
+});
+

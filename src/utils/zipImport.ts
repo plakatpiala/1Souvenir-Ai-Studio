@@ -24,10 +24,11 @@ export interface ExtractedImageItem extends RawImageEntry {
 const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp)$/i;
 const ZIP_EXT_REGEX = /\.zip$/i;
 
-const MAIN_SHOT_HINT_REGEX =
-  /(tampak[\s_-]*depan|kotak[\s_-]*terbuka|utama|main|front|depan|cover|hero)/i;
+const PRIMARY_FRONT_HINT_REGEX =
+  /(tampak[\s_-]*depan|(?:set[\s_-]*)?tampak[\s_-]*atas|utama|main|front|\bdepan\b|cover|hero)/i;
+const SECONDARY_OPEN_BOX_HINT_REGEX = /(kotak[\s_-]*terbuka)/i;
 const GALLERY_SHOT_HINT_REGEX =
-  /(serong|kemasan|dalam[\s_-]*kemasan|detail|samping|belakang|back|side|angle|box|packaging)/i;
+  /(serong|kemasan|dalam[\s_-]*kemasan|dalam[\s_-]*kotak|detail|samping|belakang|back|side|angle|box|packaging)/i;
 
 export function isZipFile(file: Pick<File, "name" | "type">): boolean {
   return (
@@ -91,8 +92,9 @@ function stripCommonWrapperDirs(paths: string[]): string[] {
 
 function scoreMainCandidate(name: string): number {
   let score = 0;
-  if (MAIN_SHOT_HINT_REGEX.test(name)) score += 10;
-  if (GALLERY_SHOT_HINT_REGEX.test(name)) score -= 5;
+  if (PRIMARY_FRONT_HINT_REGEX.test(name)) score += 12;
+  if (SECONDARY_OPEN_BOX_HINT_REGEX.test(name)) score += 8;
+  if (GALLERY_SHOT_HINT_REGEX.test(name)) score -= 6;
   return score;
 }
 

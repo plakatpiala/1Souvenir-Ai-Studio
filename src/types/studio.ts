@@ -79,3 +79,32 @@ export interface AiAnalysisResult {
   seoSlug: string;
   detectedSummary: string;
 }
+
+export interface WordPressSyncConfig {
+  endpointUrl: string;
+  apiKey: string;
+}
+
+export interface WordPressCodeEntry {
+  prefix: string;
+  last: number;
+  next: number;
+  last_code: string;
+  next_code: string;
+}
+
+export interface WordPressSyncResponse {
+  status: "success";
+  updated_at: string;
+  codes: Record<string, WordPressCodeEntry>;
+}
+
+export type WordPressSyncStatus = "local" | "syncing" | "synced" | "error";
+
+export interface WordPressSyncState {
+  status: WordPressSyncStatus;
+  updatedAt: string | null;
+  codes: Record<string, WordPressCodeEntry>;
+  errorMessage: string | null;
+}
+

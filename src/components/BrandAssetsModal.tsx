@@ -116,11 +116,11 @@ export function BrandAssetsModal({
         </div>
 
         {/* Tab Bar */}
-        <div className="px-5 pt-3 border-b border-[#E5E7EB] flex items-center gap-4">
+        <div className="px-5 pt-3 border-b border-[#E5E7EB] flex items-center gap-4 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab("assets")}
-            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "assets"
                 ? "border-[#FFA000] text-[#111827]"
                 : "border-transparent text-[#6B7280] hover:text-[#111827]"
@@ -131,7 +131,7 @@ export function BrandAssetsModal({
           <button
             type="button"
             onClick={() => setActiveTab("categories")}
-            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "categories"
                 ? "border-[#FFA000] text-[#111827]"
                 : "border-transparent text-[#6B7280] hover:text-[#111827]"

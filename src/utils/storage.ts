@@ -1,10 +1,16 @@
-import type { BrandAssets, CategoryConfig, ExportFormat } from "../types/studio";
+import type {
+  BrandAssets,
+  CategoryConfig,
+  ExportFormat,
+  WordPressSyncConfig,
+} from "../types/studio";
 import { DEFAULT_CATEGORIES, DEFAULT_WHATSAPP } from "./studioLogic";
 
 const STORAGE_KEYS = {
   categories: "1souvenir_studio_categories_v1",
   brandAssets: "1souvenir_studio_brand_assets_v1",
   exportFormat: "1souvenir_studio_export_format_v1",
+  wpSync: "1souvenir_studio_wp_sync_v1",
 } as const;
 
 export function loadCategories(): CategoryConfig[] {
@@ -90,3 +96,33 @@ export function saveExportFormat(format: ExportFormat): void {
     // Ignore
   }
 }
+
+export function loadWpSyncConfig(): WordPressSyncConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.wpSync);
+    if (!raw) return { endpointUrl: "", apiKey: "" };
+    const parsed = JSON.parse(raw) as Partial<WordPressSyncConfig>;
+    return {
+      endpointUrl:
+        typeof parsed.endpointUrl === "string" ? parsed.endpointUrl.trim() : "",
+      apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "",
+    };
+  } catch {
+    return { endpointUrl: "", apiKey: "" };
+  }
+}
+
+export function saveWpSyncConfig(config: WordPressSyncConfig): void {
+  try {
+    localStorage.setItem(
+      STORAGE_KEYS.wpSync,
+      JSON.stringify({
+        endpointUrl: config.endpointUrl.trim(),
+        apiKey: config.apiKey.trim(),
+      })
+    );
+  } catch {
+    // Ignore storage quota issues gracefully
+  }
+}
+

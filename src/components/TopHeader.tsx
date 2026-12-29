@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { Archive, FolderCog, Loader2, Plus } from "lucide-react";
 import { OFFICIAL_COLOR_LOGO_URL } from "../utils/sampleSet";
 
@@ -12,7 +11,6 @@ interface TopHeaderProps {
   onOpenAssetsModal: () => void;
   onDownloadZip: () => void;
   onDownloadAllBatch: () => void;
-  onSecretBackstageTrigger: () => void;
 }
 
 export function TopHeader({
@@ -25,33 +23,14 @@ export function TopHeader({
   onOpenAssetsModal,
   onDownloadZip,
   onDownloadAllBatch,
-  onSecretBackstageTrigger,
 }: TopHeaderProps) {
   const hasMultipleBatch = batchCount > 1;
-  const tapStateRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
-
-  const handleBrandClick = () => {
-    const now = Date.now();
-    if (now - tapStateRef.current.lastAt > 1800) {
-      tapStateRef.current = { count: 1, lastAt: now };
-      return;
-    }
-    const nextCount = tapStateRef.current.count + 1;
-    tapStateRef.current = { count: nextCount, lastAt: now };
-    if (nextCount >= 5) {
-      tapStateRef.current = { count: 0, lastAt: 0 };
-      onSecretBackstageTrigger();
-    }
-  };
 
   return (
     <header className="h-14 shrink-0 bg-[#FFFFFF] border-b border-[#E5E7EB] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
       {/* Left: Official 1SOUVENIR Logo & active product code */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <div
-          onClick={handleBrandClick}
-          className="flex items-center gap-2 min-w-0 select-none"
-        >
+        <div className="flex items-center gap-2 min-w-0">
           <img
             src={OFFICIAL_COLOR_LOGO_URL}
             alt="1SOUVENIR Better Engagement"

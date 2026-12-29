@@ -9,7 +9,6 @@ import type {
   ProductMeta,
   SlotAdjustments,
   SlotIndex,
-  WordPressSyncConfig,
   WordPressSyncState,
 } from "./types/studio";
 import {
@@ -26,14 +25,11 @@ import {
   loadBrandAssets,
   loadCategories,
   loadExportFormat,
-  loadWpSyncConfig,
   saveBrandAssets,
   saveCategories,
   saveExportFormat,
-  saveWpSyncConfig,
 } from "./utils/storage";
 import {
-  fetchWordPressLastCodes,
   fetchWordPressLastCodesFromServer,
   mergeWordPressCodesIntoCategories,
 } from "./utils/wordpressSync";
@@ -54,7 +50,6 @@ import { LeftSlotsPanel } from "./components/LeftSlotsPanel";
 import { CenterCanvasStage } from "./components/CenterCanvasStage";
 import { RightInspectorPanel } from "./components/RightInspectorPanel";
 import { BrandAssetsModal } from "./components/BrandAssetsModal";
-import { WordPressBackstageModal } from "./components/WordPressBackstageModal";
 
 type MobileTab = "slots" | "canvas" | "inspector";
 
@@ -136,41 +131,8 @@ export default function App() {
   const [isExportingAllBatch, setIsExportingAllBatch] = useState(false);
   const [isDownloadingSingle, setIsDownloadingSingle] = useState(false);
   const [isAssetsModalOpen, setIsAssetsModalOpen] = useState(false);
-  const [isWpBackstageOpen, setIsWpBackstageOpen] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.get("wp-sync") === "1" || window.location.hash === "#wp-sync";
-  });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>("canvas");
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "w") {
-        e.preventDefault();
-        setIsWpBackstageOpen((prev) => !prev);
-      }
-    };
-    const handleHashChange = () => {
-      if (window.location.hash === "#wp-sync") {
-        setIsWpBackstageOpen(true);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("hashchange", handleHashChange);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("hashchange", handleHashChange);
-    };
-  }, []);
-
-  const [wpConfig, setWpConfig] = useState<WordPressSyncConfig>(() =>
-    loadWpSyncConfig()
-  );
-  const wpConfigRef = useRef<WordPressSyncConfig>(wpConfig);
-  useEffect(() => {
-    wpConfigRef.current = wpConfig;
-  }, [wpConfig]);
 
   const [wpSyncState, setWpSyncState] = useState<WordPressSyncState>({
     status: "local",
@@ -249,15 +211,7 @@ export default function App() {
   }, []);
 
   const syncFromWordPress = useCallback(
-    async (
-      configOverride?: WordPressSyncConfig,
-      options?: { silent?: boolean; updateProductSequences?: boolean }
-    ) => {
-      const targetConfig = configOverride ?? wpConfigRef.current;
-      const endpoint = targetConfig.endpointUrl.trim();
-      const apiKey = targetConfig.apiKey.trim();
-      const hasDirectBrowserCreds = Boolean(endpoint && apiKey);
-
+    async (options?: { updateProductSequences?: boolean }) => {
       setWpSyncState((prev) => ({
         ...prev,
         status: "syncing",
@@ -265,32 +219,17 @@ export default function App() {
       }));
 
       try {
-        let res;
-        if (hasDirectBrowserCreds) {
-          res = await fetchWordPressLastCodes({ endpointUrl: endpoint, apiKey });
-        } else {
-          const proxyRes = await fetchWordPressLastCodesFromServer();
-          if (!proxyRes.data) {
-            setWpSyncState({
-              status: options?.silent || !proxyRes.configured ? "local" : "error",
-              updatedAt: null,
-              codes: {},
-              errorMessage: options?.silent
-                ? null
-                : proxyRes.error ||
-                  "Isi WP_SYNC_API_KEY di Settings → Secrets atau masukkan API Key secara manual.",
-            });
-            if (!options?.silent && proxyRes.error) {
-              setWpSyncState((prev) => ({
-                ...prev,
-                status: "error",
-                errorMessage: proxyRes.error ?? prev.errorMessage,
-              }));
-            }
-            return null;
-          }
-          res = proxyRes.data;
+        const proxyRes = await fetchWordPressLastCodesFromServer();
+        if (!proxyRes.data) {
+          setWpSyncState({
+            status: "local",
+            updatedAt: null,
+            codes: {},
+            errorMessage: null,
+          });
+          return null;
         }
+        const res = proxyRes.data;
 
         const mergedCats = mergeWordPressCodesIntoCategories(
           categoriesRef.current,
@@ -310,7 +249,6 @@ export default function App() {
         setWpSyncState(nextWpState);
 
         if (options?.updateProductSequences !== false) {
-          // Allocate unique sequential numbers starting from WP `next` per category across current batch
           const usedPerCategory = new Map<string, number>();
           setBatchItems((prev) =>
             prev.map((item) => {
@@ -330,34 +268,23 @@ export default function App() {
           );
         }
 
-        const count = Object.keys(res.codes).length;
-        if (!options?.silent) {
-          showToast(`WP tersinkronisasi (${count} kategori).`);
-        }
         return res;
-      } catch (err: unknown) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : "Gagal sinkronisasi dengan WordPress.";
+      } catch {
         setWpSyncState((prev) => ({
-          status: options?.silent ? "local" : "error",
+          status: "local",
           updatedAt: prev.updatedAt,
           codes: prev.codes,
-          errorMessage: options?.silent ? null : msg,
+          errorMessage: null,
         }));
-        if (!options?.silent) {
-          showToast(msg);
-        }
         return null;
       }
     },
-    [showToast]
+    []
   );
 
-  // Auto-sync silently on first load (via server proxy /api/wp-last-codes or saved backstage config)
+  // Auto-sync silently on first load via server-side /api/wp-last-codes
   useEffect(() => {
-    void syncFromWordPress(undefined, { silent: true, updateProductSequences: true });
+    void syncFromWordPress({ updateProductSequences: true });
   }, [syncFromWordPress]);
 
   const analyzeBatchTargets = useCallback(
@@ -410,10 +337,9 @@ export default function App() {
             );
           }
 
-          // Refresh latest SKU numbers from WordPress silently (server proxy or backstage config)
+          // Refresh latest SKU numbers from WordPress silently via server proxy
           let freshWpCodes = wpSyncStateRef.current.codes;
-          const freshWp = await syncFromWordPress(undefined, {
-            silent: true,
+          const freshWp = await syncFromWordPress({
             updateProductSequences: false,
           });
           if (freshWp) {
@@ -1105,34 +1031,6 @@ export default function App() {
     saveExportFormat(fmt);
   }, []);
 
-  const handleSaveWpConfig = useCallback((next: WordPressSyncConfig) => {
-    const cleaned: WordPressSyncConfig = {
-      endpointUrl: next.endpointUrl.trim(),
-      apiKey: next.apiKey.trim(),
-    };
-    setWpConfig(cleaned);
-    wpConfigRef.current = cleaned;
-    saveWpSyncConfig(cleaned);
-    if (!cleaned.endpointUrl || !cleaned.apiKey) {
-      setWpSyncState({
-        status: "local",
-        updatedAt: null,
-        codes: {},
-        errorMessage: null,
-      });
-    }
-  }, []);
-
-  const handleTestAndSyncWp = useCallback(
-    async (config: WordPressSyncConfig) => {
-      await syncFromWordPress(config, {
-        silent: false,
-        updateProductSequences: true,
-      });
-    },
-    [syncFromWordPress]
-  );
-
   return (
     <div className="min-h-screen lg:h-screen flex flex-col bg-[#F4F5F7] text-[#111827] lg:overflow-hidden">
       {/* 56px Top Header */}
@@ -1146,7 +1044,6 @@ export default function App() {
         onOpenAssetsModal={() => setIsAssetsModalOpen(true)}
         onDownloadZip={handleDownloadZip}
         onDownloadAllBatch={handleDownloadAllBatch}
-        onSecretBackstageTrigger={() => setIsWpBackstageOpen(true)}
       />
 
       {/* Mobile / Tablet Panel Switcher (hidden on desktop >= 1024px) */}
@@ -1270,17 +1167,6 @@ export default function App() {
         onClose={() => setIsAssetsModalOpen(false)}
         onSaveAssets={handleSaveAssets}
         onSaveCategories={handleSaveCategories}
-      />
-
-      {/* Hidden Backstage Modal: Sinkronisasi WordPress */}
-      <WordPressBackstageModal
-        key={isWpBackstageOpen ? "wp-open" : "wp-closed"}
-        isOpen={isWpBackstageOpen}
-        wpConfig={wpConfig}
-        wpSyncState={wpSyncState}
-        onClose={() => setIsWpBackstageOpen(false)}
-        onSaveWpConfig={handleSaveWpConfig}
-        onTestAndSyncWp={handleTestAndSyncWp}
       />
 
       {/* Quiet Confirmation Toast */}

@@ -23,7 +23,6 @@ interface LeftSlotsPanelProps {
   activeProductId: string;
   isExtractingZip: boolean;
   isAnalyzing: boolean;
-  detectedPlaqueType?: string;
   aiSummary: string;
   aiError: string | null;
   allAutoBrighten: boolean;
@@ -39,9 +38,9 @@ interface LeftSlotsPanelProps {
 }
 
 const SLOT_LABELS: Record<SlotIndex, { short: string; desc: string }> = {
-  0: { short: "UTAMA", desc: "Kode produk + footer logo & WA" },
-  1: { short: "GALERI 2", desc: "Logo kiri atas, tanpa footer" },
-  2: { short: "GALERI 3", desc: "Logo kiri atas, tanpa footer" },
+  0: { short: "UTAMA", desc: "Belum ada foto" },
+  1: { short: "GALERI 2", desc: "Belum ada foto" },
+  2: { short: "GALERI 3", desc: "Belum ada foto" },
 };
 
 export function LeftSlotsPanel({
@@ -51,7 +50,6 @@ export function LeftSlotsPanel({
   activeProductId,
   isExtractingZip,
   isAnalyzing,
-  detectedPlaqueType,
   aiSummary,
   aiError,
   allAutoBrighten,
@@ -166,10 +164,10 @@ export function LeftSlotsPanel({
               )}
             </div>
             <span className="text-xs font-semibold text-[#111827]">
-              {isExtractingZip ? "Mengekstrak File .ZIP..." : "Unggah Foto atau .ZIP"}
+              {isExtractingZip ? "Mengekstrak .ZIP..." : "Unggah Foto atau .ZIP"}
             </span>
-            <span className="text-[11px] text-[#6B7280] leading-snug">
-              JPG, PNG, WEBP, atau .ZIP banyak gambar — deteksi jenis plakat otomatis dari nama file
+            <span className="text-[11px] text-[#6B7280]">
+              JPG, PNG, WEBP, atau .ZIP
             </span>
           </button>
         </div>
@@ -446,11 +444,7 @@ export function LeftSlotsPanel({
             )}
           </button>
 
-          <p className="text-[11px] text-[#6B7280] leading-relaxed">
-            Jenis plakat &amp; kategori otomatis dibaca dari nama file saat unggah. Klik tombol di atas jika ingin meluruskan posisi foto dengan AI.
-          </p>
-
-          {/* AI Result Summary or Real Error Feedback */}
+          {/* AI Error Feedback */}
           {aiError && (
             <div
               role="alert"
@@ -460,37 +454,27 @@ export function LeftSlotsPanel({
             </div>
           )}
 
-          {!aiError && (detectedPlaqueType || aiSummary) && (
+          {!aiError && aiSummary && (
             <div
               data-testid="left-detected-plaque"
-              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-[11px] text-[#374151] leading-relaxed flex flex-col gap-1"
+              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-[11px] text-[#374151] leading-relaxed"
             >
-              {detectedPlaqueType && (
-                <div className="font-semibold text-[#111827]">
-                  Terdeteksi: <span className="text-[#B45309]">{detectedPlaqueType}</span>
-                </div>
-              )}
-              {aiSummary && <p>{aiSummary}</p>}
+              {aiSummary}
             </div>
           )}
         </div>
 
         {/* Fast Local Auto-Brighten Toggle */}
         <div className="pt-3 border-t border-[#E5E7EB] flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111827]">
-              <SunMedium className="w-3.5 h-3.5 text-[#FFA000] shrink-0" aria-hidden="true" />
-              <span className="truncate">Auto-Brighten Studio</span>
-            </div>
-            <p className="text-[11px] text-[#6B7280] mt-0.5 leading-snug">
-              Mode lokal instan untuk foto berlatar terang
-            </p>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111827] min-w-0">
+            <SunMedium className="w-3.5 h-3.5 text-[#FFA000] shrink-0" aria-hidden="true" />
+            <span className="truncate">Auto-Brighten Studio</span>
           </div>
           <button
             type="button"
             role="switch"
             aria-checked={allAutoBrighten}
-            aria-label="Aktifkan Auto-Brighten Studio Lokal untuk semua foto"
+            aria-label="Aktifkan Auto-Brighten Studio"
             onClick={() => onToggleAllAutoBrighten(!allAutoBrighten)}
             className={`w-9 h-5 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FFA000] ${
               allAutoBrighten ? "bg-[#FFA000]" : "bg-[#D1D5DB]"

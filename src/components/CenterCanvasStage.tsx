@@ -4,7 +4,6 @@ import {
   Eye,
   Grid3X3,
   Loader2,
-  Move,
   RotateCcw,
   Sparkles,
 } from "lucide-react";
@@ -330,7 +329,7 @@ export function CenterCanvasStage({
           />
         </div>
 
-        {/* Quiet Metadata Line + Auto-Detected Plaque Type below Canvas */}
+        {/* Quiet Metadata Line */}
         <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-[#6B7280]">
           {isAnalyzing ? (
             <span
@@ -338,7 +337,7 @@ export function CenterCanvasStage({
               className="inline-flex items-center gap-1.5 font-semibold text-[#92400E] whitespace-nowrap"
             >
               <Loader2 className="w-3 h-3 animate-spin text-[#FFA000]" aria-hidden="true" />
-              Mendeteksi jenis plakat otomatis...
+              Menganalisis...
             </span>
           ) : meta.detectedPlaqueType ? (
             <span
@@ -350,20 +349,11 @@ export function CenterCanvasStage({
             </span>
           ) : (
             <span className="font-semibold text-[#374151] whitespace-nowrap">
-              {activeSlotIndex === 0 ? "Template Foto Utama" : `Template Foto Galeri ${activeSlotIndex + 1}`}
+              {activeSlotIndex === 0 ? "Foto Utama" : `Galeri ${activeSlotIndex + 1}`}
             </span>
           )}
           <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums whitespace-nowrap">1000 × 1250 px (4:5)</span>
-          {activeSlot.imageUrl && !showBefore && (
-            <>
-              <span className="hidden sm:inline" aria-hidden="true">·</span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[#6B7280] whitespace-nowrap">
-                <Move className="w-3 h-3" aria-hidden="true" />
-                Tarik kanvas untuk geser
-              </span>
-            </>
-          )}
+          <span className="font-mono tabular-nums whitespace-nowrap">1000 × 1250 px</span>
         </div>
       </div>
 

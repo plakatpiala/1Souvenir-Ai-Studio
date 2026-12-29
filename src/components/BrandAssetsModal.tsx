@@ -98,18 +98,13 @@ export function BrandAssetsModal({
     >
       <div className="w-full max-w-2xl bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[88vh]">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between gap-4">
-          <div>
-            <h2
-              id="modal-assets-title"
-              className="text-base font-bold text-[#111827]"
-            >
-              Kelola Kode Kategori & Aset Brand
-            </h2>
-            <p className="text-xs text-[#6B7280] mt-0.5">
-              Tersimpan otomatis di browser Anda untuk konsistensi seluruh katalog 1SOUVENIR.
-            </p>
-          </div>
+        <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-4">
+          <h2
+            id="modal-assets-title"
+            className="text-sm font-bold text-[#111827]"
+          >
+            Kelola Kode &amp; Aset
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -156,7 +151,7 @@ export function BrandAssetsModal({
                   htmlFor="brand-whatsapp"
                   className="text-xs font-semibold text-[#111827]"
                 >
-                  Nomor WhatsApp Footer (Foto Utama)
+                  Nomor WhatsApp
                 </label>
                 <input
                   id="brand-whatsapp"
@@ -171,23 +166,15 @@ export function BrandAssetsModal({
                   placeholder="0851 5888 7675"
                   className="h-9 max-w-xs px-3 font-mono text-xs font-semibold text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
                 />
-                <p className="text-[11px] text-[#6B7280]">
-                  Ditampilkan di bawah logo 1SOUVENIR pada Slot 1 (Foto Utama). Tidak muncul di Foto Galeri 2 & 3.
-                </p>
               </div>
 
-              {/* 2 Logo Uploads */}
+              {/* 2 Logo Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Color Logo */}
                 <div className="rounded-xl border border-[#E5E7EB] p-3.5 flex flex-col gap-3">
-                  <div>
-                    <h3 className="text-xs font-bold text-[#111827]">
-                      Logo Warna 1SOUVENIR (PNG)
-                    </h3>
-                    <p className="text-[11px] text-[#6B7280] mt-0.5">
-                      Dipakai di footer Foto Utama & pojok kiri atas Foto Galeri 2–3.
-                    </p>
-                  </div>
+                  <h3 className="text-xs font-bold text-[#111827]">
+                    Logo Utama
+                  </h3>
 
                   <div className="h-24 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F9FAFB] flex items-center justify-center p-3 overflow-hidden">
                     <img
@@ -222,7 +209,7 @@ export function BrandAssetsModal({
                           setDraftAssets((prev) => ({ ...prev, colorLogoDataUrl: null }))
                         }
                         className="h-8 px-2.5 text-xs font-medium text-[#6B7280] hover:text-[#111827] border border-[#E5E7EB] rounded-lg cursor-pointer"
-                        title="Kembalikan ke logo resmi bawaan"
+                        title="Kembalikan ke logo default"
                       >
                         Default
                       </button>
@@ -232,14 +219,9 @@ export function BrandAssetsModal({
 
                 {/* Watermark Logo (Default Locked) */}
                 <div className="rounded-xl border border-[#E5E7EB] p-3.5 flex flex-col gap-3">
-                  <div>
-                    <h3 className="text-xs font-bold text-[#111827]">
-                      Logo Watermark Tengah (Default)
-                    </h3>
-                    <p className="text-[11px] text-[#6B7280] mt-0.5">
-                      Watermark putih resmi otomatis terpasang di tengah foto.
-                    </p>
-                  </div>
+                  <h3 className="text-xs font-bold text-[#111827]">
+                    Watermark (Default)
+                  </h3>
 
                   <div className="h-24 rounded-lg border border-dashed border-[#4B5563] bg-[#1F2937] flex items-center justify-center p-3 overflow-hidden">
                     <img
@@ -249,10 +231,6 @@ export function BrandAssetsModal({
                       className="max-h-14 max-w-full object-contain opacity-80"
                     />
                   </div>
-
-                  <p className="text-[11px] text-[#6B7280]">
-                    Terkunci ke standar resmi 1SOUVENIR tanpa penyesuaian.
-                  </p>
                 </div>
               </div>
             </div>

@@ -296,15 +296,12 @@ export function detectProductFromFilenames(
   }
 
   const seoSlug = buildCleanSeoSlug(primaryKey, safeCategories);
-  const detectedSummary = matchedFromFilename
-    ? `Terdeteksi otomatis dari nama file: ${detectedPlaqueType} (${finalCategory.code} — ${finalCategory.name}).`
-    : `Nama file belum menyebut jenis plakat secara spesifik (default ${finalCategory.code} — ${finalCategory.name}).`;
 
   return {
     categoryCode: finalCategory.code,
     detectedPlaqueType,
     seoSlug,
-    detectedSummary,
+    detectedSummary: "",
     matchedFromFilename,
   };
 }

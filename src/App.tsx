@@ -9,7 +9,6 @@ import type {
   ProductMeta,
   SlotAdjustments,
   SlotIndex,
-  TemplateConfig,
 } from "./types/studio";
 import {
   computeAutoFrameFromBox,
@@ -119,7 +118,6 @@ export default function App() {
   ]);
   const [activeProductId, setActiveProductId] = useState<string>("prod-1");
   const [activeSlotIndex, setActiveSlotIndex] = useState<SlotIndex>(0);
-  const [template, setTemplate] = useState<TemplateConfig>(DEFAULT_TEMPLATE_CONFIG);
 
   const [showBefore, setShowBefore] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
@@ -166,17 +164,6 @@ export default function App() {
   );
 
   const productCode = formatProductCode(meta.categoryCode, meta.sequenceNumber);
-
-  // Enforce locked default watermark in template passed to canvas/export
-  const effectiveTemplate = useMemo<TemplateConfig>(
-    () => ({
-      ...template,
-      showWatermark: true,
-      watermarkOpacity: DEFAULT_TEMPLATE_CONFIG.watermarkOpacity,
-      watermarkScale: DEFAULT_TEMPLATE_CONFIG.watermarkScale,
-    }),
-    [template]
-  );
 
   const updateProductById = useCallback(
     (productId: string, updater: (item: ProductBatchItem) => ProductBatchItem) => {
@@ -455,10 +442,10 @@ export default function App() {
         setShowBefore(false);
         if (shouldUpdateMeta) {
           showToast(
-            `Terdeteksi dari nama file: ${nextMeta.detectedPlaqueType} (${formatProductCode(
+            `${nextMeta.detectedPlaqueType} (${formatProductCode(
               nextMeta.categoryCode,
               nextMeta.sequenceNumber
-            )}).`
+            )})`
           );
         }
         return;
@@ -582,7 +569,7 @@ export default function App() {
         setActiveSlotIndex(0);
         setShowBefore(false);
         showToast(
-          `${totalImages} foto otomatis dikelompokkan & dideteksi jadi ${newBatchItems.length} produk dari nama file.`
+          `${totalImages} foto dimuat (${newBatchItems.length} produk).`
         );
       } catch (err: unknown) {
         showToast(
@@ -625,7 +612,7 @@ export default function App() {
     setActiveProductId(fresh.id);
     setActiveSlotIndex(0);
     setShowBefore(false);
-    showToast("Set foto direset. Siap untuk produk baru.");
+    showToast("Produk baru siap.");
   }, [activeProduct.meta.categoryCode, activeProduct.meta.sequenceNumber, showToast]);
 
   const handleSelectProduct = useCallback((productId: string) => {
@@ -666,7 +653,7 @@ export default function App() {
         slots: swapSlotToMain(item.slots, fromIndex),
       }));
       setActiveSlotIndex(0);
-      showToast(`Foto dari Slot ${fromIndex + 1} dijadikan Foto Utama.`);
+      showToast(`Slot ${fromIndex + 1} dijadikan Foto Utama.`);
     },
     [showToast, updateActiveProduct]
   );
@@ -832,7 +819,7 @@ export default function App() {
       const filename = await downloadSingleSlot(
         active,
         meta,
-        effectiveTemplate,
+        DEFAULT_TEMPLATE_CONFIG,
         brandAssets,
         exportFormat
       );
@@ -842,7 +829,7 @@ export default function App() {
     } finally {
       setIsDownloadingSingle(false);
     }
-  }, [slots, activeSlotIndex, meta, effectiveTemplate, brandAssets, exportFormat, showToast]);
+  }, [slots, activeSlotIndex, meta, brandAssets, exportFormat, showToast]);
 
   const handleDownloadZip = useCallback(async () => {
     if (populatedCount === 0) return;
@@ -851,12 +838,12 @@ export default function App() {
       const { zipName, count } = await downloadProductZip(
         slots,
         meta,
-        effectiveTemplate,
+        DEFAULT_TEMPLATE_CONFIG,
         brandAssets,
         exportFormat
       );
       persistCategoryNumber(meta.categoryCode, meta.sequenceNumber);
-      showToast(`Berhasil mengemas ${count} foto ke ${zipName}`);
+      showToast(`${count} foto dikemas ke ${zipName}`);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : "Gagal membuat file ZIP.");
     } finally {
@@ -866,7 +853,6 @@ export default function App() {
     populatedCount,
     slots,
     meta,
-    effectiveTemplate,
     brandAssets,
     exportFormat,
     persistCategoryNumber,
@@ -878,7 +864,7 @@ export default function App() {
     try {
       const { zipName, productCount, photoCount } = await downloadAllBatchZip(
         batchItems,
-        effectiveTemplate,
+        DEFAULT_TEMPLATE_CONFIG,
         brandAssets,
         exportFormat
       );
@@ -887,9 +873,7 @@ export default function App() {
           persistCategoryNumber(product.meta.categoryCode, product.meta.sequenceNumber);
         }
       }
-      showToast(
-        `Berhasil mengemas ${photoCount} foto (${productCount} produk) ke ${zipName}`
-      );
+      showToast(`${photoCount} foto (${productCount} produk) dikemas ke ${zipName}`);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : "Gagal membuat file ZIP batch.");
     } finally {
@@ -897,7 +881,6 @@ export default function App() {
     }
   }, [
     batchItems,
-    effectiveTemplate,
     brandAssets,
     exportFormat,
     persistCategoryNumber,
@@ -937,16 +920,6 @@ export default function App() {
   const handleChangeExportFormat = useCallback((fmt: ExportFormat) => {
     setExportFormat(fmt);
     saveExportFormat(fmt);
-  }, []);
-
-  const handleChangeTemplate = useCallback((patch: Partial<TemplateConfig>) => {
-    setTemplate((prev) => ({
-      ...prev,
-      ...patch,
-      showWatermark: true,
-      watermarkOpacity: DEFAULT_TEMPLATE_CONFIG.watermarkOpacity,
-      watermarkScale: DEFAULT_TEMPLATE_CONFIG.watermarkScale,
-    }));
   }, []);
 
   return (
@@ -1011,7 +984,6 @@ export default function App() {
             activeProductId={activeProduct.id}
             isExtractingZip={isExtractingZip}
             isAnalyzing={isAnalyzing}
-            detectedPlaqueType={meta.detectedPlaqueType}
             aiSummary={meta.detectedSummary}
             aiError={aiError}
             allAutoBrighten={allAutoBrighten}
@@ -1040,7 +1012,7 @@ export default function App() {
             slots={slots}
             activeSlotIndex={activeSlotIndex}
             meta={meta}
-            template={effectiveTemplate}
+            template={DEFAULT_TEMPLATE_CONFIG}
             assets={brandAssets}
             showBefore={showBefore}
             showGrid={showGrid}
@@ -1066,14 +1038,12 @@ export default function App() {
             activeSlot={slots[activeSlotIndex]}
             meta={meta}
             categories={categories}
-            template={effectiveTemplate}
             exportFormat={exportFormat}
             onChangeMeta={handleChangeMeta}
             onIncrementSequence={handleIncrementSequence}
             onChangeCategory={handleChangeCategory}
             onChangeAdjustment={handleChangeAdjustment}
             onResetAdjustments={handleResetActiveAdjustments}
-            onChangeTemplate={handleChangeTemplate}
             onChangeExportFormat={handleChangeExportFormat}
           />
         </div>

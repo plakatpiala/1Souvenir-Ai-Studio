@@ -5,7 +5,6 @@ import type {
   PhotoSlot,
   ProductMeta,
   SlotAdjustments,
-  TemplateConfig,
 } from "../types/studio";
 import { buildExportFilename } from "../utils/studioLogic";
 
@@ -13,7 +12,6 @@ interface RightInspectorPanelProps {
   activeSlot: PhotoSlot;
   meta: ProductMeta;
   categories: CategoryConfig[];
-  template: TemplateConfig;
   exportFormat: ExportFormat;
   onChangeMeta: (patch: Partial<ProductMeta>) => void;
   onIncrementSequence: () => void;
@@ -23,7 +21,6 @@ interface RightInspectorPanelProps {
     value: SlotAdjustments[K]
   ) => void;
   onResetAdjustments: () => void;
-  onChangeTemplate: (patch: Partial<TemplateConfig>) => void;
   onChangeExportFormat: (format: ExportFormat) => void;
 }
 
@@ -115,14 +112,12 @@ export function RightInspectorPanel({
   activeSlot,
   meta,
   categories,
-  template,
   exportFormat,
   onChangeMeta,
   onIncrementSequence,
   onChangeCategory,
   onChangeAdjustment,
   onResetAdjustments,
-  onChangeTemplate,
   onChangeExportFormat,
 }: RightInspectorPanelProps) {
   const adj = activeSlot.adjustments;
@@ -141,16 +136,11 @@ export function RightInspectorPanel({
       className="w-full lg:w-[320px] shrink-0 bg-[#FFFFFF] border-t lg:border-t-0 lg:border-l border-[#E5E7EB] h-full overflow-y-auto"
     >
       <div className="divide-y divide-[#E5E7EB]">
-        {/* SECTION 1: INFO PRODUK (BERLAKU UNTUK 3 FOTO) */}
-        <section className="p-3.5 flex flex-col gap-2.5">
-          <div>
-            <h2 className="text-xs font-bold tracking-tight text-[#111827]">
-              Info Produk
-            </h2>
-            <p className="text-[11px] text-[#6B7280] mt-0.5">
-              Berlaku otomatis untuk seluruh 3 foto dalam set
-            </p>
-          </div>
+        {/* SECTION 1: INFO PRODUK */}
+        <section className="p-4 flex flex-col gap-3">
+          <h2 className="text-xs font-bold tracking-tight text-[#111827]">
+            Info Produk
+          </h2>
 
           {/* Detected Plaque Type Indicator */}
           {meta.detectedPlaqueType && (
@@ -160,7 +150,7 @@ export function RightInspectorPanel({
             >
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-[#92400E]">
-                  Jenis Plakat Terdeteksi
+                  Jenis Plakat
                 </p>
                 <p className="text-xs font-bold text-[#111827] truncate mt-0.5">
                   {meta.detectedPlaqueType}
@@ -235,13 +225,13 @@ export function RightInspectorPanel({
               htmlFor="product-seo-slug"
               className="text-[11px] font-semibold text-[#374151]"
             >
-              Nama File / SEO Slug
+              SEO Slug
             </label>
             <input
               id="product-seo-slug"
               type="text"
               value={meta.seoSlug}
-              placeholder="plakat-kayu-lembaga-pendidikan-polri"
+              placeholder="plakat-kayu-instansi"
               onChange={(e) => onChangeMeta({ seoSlug: e.target.value })}
               className="h-9 px-2.5 font-mono text-xs text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
             />
@@ -250,7 +240,7 @@ export function RightInspectorPanel({
               className="font-mono text-[10px] text-[#6B7280] truncate"
               title={previewFilename}
             >
-              Output: {previewFilename}
+              {previewFilename}
             </p>
           </div>
 
@@ -262,7 +252,7 @@ export function RightInspectorPanel({
             <div className="grid grid-cols-3 gap-1 p-1 bg-[#F4F5F7] rounded-lg">
               {(
                 [
-                  { id: "webp", label: "WEBP 90%" },
+                  { id: "webp", label: "WEBP" },
                   { id: "jpg", label: "JPG" },
                   { id: "png", label: "PNG" },
                 ] as Array<{ id: ExportFormat; label: string }>
@@ -285,23 +275,21 @@ export function RightInspectorPanel({
         </section>
 
         {/* SECTION 2: PENGATURAN FOTO AKTIF */}
-        <section className="p-3.5 flex flex-col gap-2.5">
+        <section className="p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs font-bold tracking-tight text-[#111827]">
-                Pengaturan Foto Aktif
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-xs font-bold tracking-tight text-[#111827] whitespace-nowrap">
+                Pengaturan Foto
               </h2>
-              <p className="text-[11px] text-[#6B7280] mt-0.5">
-                {isMainSlot
-                  ? "Slot 1 — Foto Utama"
-                  : `Slot ${activeSlot.index + 1} — Foto Galeri ${activeSlot.index + 1}`}
-              </p>
+              <span className="text-[11px] text-[#6B7280] truncate">
+                {isMainSlot ? "Utama" : `Galeri ${activeSlot.index + 1}`}
+              </span>
             </div>
             <button
               type="button"
               onClick={onResetAdjustments}
               disabled={!activeSlot.imageUrl}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280] hover:text-[#111827] disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280] hover:text-[#111827] disabled:opacity-40 cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
               Reset
@@ -310,7 +298,7 @@ export function RightInspectorPanel({
 
           <SliderRow
             id="adj-rotation"
-            label="Rotasi Pelurusan"
+            label="Rotasi"
             value={adj.rotation}
             min={-25}
             max={25}
@@ -322,7 +310,7 @@ export function RightInspectorPanel({
 
           <SliderRow
             id="adj-scale"
-            label="Zoom / Skala"
+            label="Zoom"
             value={Math.round(adj.scale * 100)}
             min={50}
             max={180}
@@ -384,7 +372,7 @@ export function RightInspectorPanel({
 
           <SliderRow
             id="adj-shadow"
-            label="Intensitas Bayangan Studio"
+            label="Bayangan Studio"
             value={adj.shadowIntensity}
             min={0}
             max={100}
@@ -396,43 +384,10 @@ export function RightInspectorPanel({
 
           <ToggleRow
             id="adj-autobrighten"
-            label="Auto-Brighten Studio (Slot Ini)"
+            label="Auto-Brighten"
             checked={adj.autoBrighten}
             onChange={(v) => onChangeAdjustment("autoBrighten", v)}
           />
-        </section>
-
-        {/* SECTION 3: TEMPLATE KANVAS (Watermark terkunci default) */}
-        <section className="p-3.5 flex flex-col gap-2.5">
-          <div>
-            <h2 className="text-xs font-bold tracking-tight text-[#111827]">
-              Template Kanvas
-            </h2>
-            <p className="text-[11px] text-[#6B7280] mt-0.5">
-              Watermark tengah otomatis mengikuti standar default 1SOUVENIR
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <ToggleRow
-              id="tpl-code"
-              label="Kode Produk (Foto Utama)"
-              checked={template.showProductCode}
-              onChange={(v) => onChangeTemplate({ showProductCode: v })}
-            />
-            <ToggleRow
-              id="tpl-footer"
-              label="Logo & WhatsApp Footer (Utama)"
-              checked={template.showFooterLogo}
-              onChange={(v) => onChangeTemplate({ showFooterLogo: v })}
-            />
-            <ToggleRow
-              id="tpl-gallery-logo"
-              label="Logo Kecil Kiri Atas (Galeri)"
-              checked={template.showGalleryLogo}
-              onChange={(v) => onChangeTemplate({ showGalleryLogo: v })}
-            />
-          </div>
         </section>
       </div>
     </aside>

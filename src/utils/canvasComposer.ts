@@ -374,12 +374,12 @@ function drawEmptyCanvasHint(
   ctx.textBaseline = "middle";
   ctx.font = `600 24px "Plus Jakarta Sans", sans-serif`;
   ctx.fillText(
-    isMainSlot ? "Slot 1 — Foto Utama (4:5)" : "Slot Galeri — Detail / Angle / Box",
+    isMainSlot ? "Foto Utama" : "Foto Galeri",
     W / 2,
-    safe.centerY - 14
+    safe.centerY - 12
   );
   ctx.font = `400 18px "Plus Jakarta Sans", sans-serif`;
-  ctx.fillText("Unggah foto produk di panel kiri untuk melihat preview", W / 2, safe.centerY + 24);
+  ctx.fillText("Unggah foto di panel kiri", W / 2, safe.centerY + 22);
   ctx.restore();
 }
 

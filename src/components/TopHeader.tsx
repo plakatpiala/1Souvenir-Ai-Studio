@@ -109,17 +109,9 @@ export function TopHeader({
             <Archive className="w-3.5 h-3.5" aria-hidden="true" />
           )}
           <span className="hidden sm:inline">
-            {hasMultipleBatch
-              ? isExportingAllBatch
-                ? "Mengemas Semua..."
-                : `Download Semua (${batchCount} Produk .ZIP)`
-              : isExportingZip
-              ? "Mengemas ZIP..."
-              : `Download ${populatedCount > 0 ? populatedCount : 3} Foto (.ZIP)`}
+            {isExportingAllBatch || isExportingZip ? "Mengemas..." : "Download ZIP"}
           </span>
-          <span className="sm:hidden">
-            {hasMultipleBatch ? `${batchCount} .ZIP` : ".ZIP"}
-          </span>
+          <span className="sm:hidden">ZIP</span>
         </button>
       </div>
     </header>

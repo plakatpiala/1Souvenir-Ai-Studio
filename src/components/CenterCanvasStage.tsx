@@ -6,6 +6,7 @@ import {
   Loader2,
   Move,
   RotateCcw,
+  Sparkles,
 } from "lucide-react";
 import type {
   BrandAssets,
@@ -30,6 +31,7 @@ interface CenterCanvasStageProps {
   assets: BrandAssets;
   showBefore: boolean;
   showGrid: boolean;
+  isAnalyzing: boolean;
   isDownloadingSingle: boolean;
   onSelectSlot: (index: SlotIndex) => void;
   onToggleBefore: () => void;
@@ -140,6 +142,7 @@ export function CenterCanvasStage({
   assets,
   showBefore,
   showGrid,
+  isAnalyzing,
   isDownloadingSingle,
   onSelectSlot,
   onToggleBefore,
@@ -327,11 +330,29 @@ export function CenterCanvasStage({
           />
         </div>
 
-        {/* Quiet Metadata Line below Canvas (Zero Pills) */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] text-[#6B7280]">
-          <span className="font-semibold text-[#374151] whitespace-nowrap">
-            {activeSlotIndex === 0 ? "Template Foto Utama" : `Template Foto Galeri ${activeSlotIndex + 1}`}
-          </span>
+        {/* Quiet Metadata Line + Auto-Detected Plaque Type below Canvas */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-[#6B7280]">
+          {isAnalyzing ? (
+            <span
+              data-testid="canvas-detecting-status"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#92400E] whitespace-nowrap"
+            >
+              <Loader2 className="w-3 h-3 animate-spin text-[#FFA000]" aria-hidden="true" />
+              Mendeteksi jenis plakat otomatis...
+            </span>
+          ) : meta.detectedPlaqueType ? (
+            <span
+              data-testid="canvas-detected-plaque"
+              className="inline-flex items-center gap-1 font-semibold text-[#92400E] whitespace-nowrap"
+            >
+              <Sparkles className="w-3 h-3 text-[#FFA000]" aria-hidden="true" />
+              {meta.detectedPlaqueType} ({meta.categoryCode})
+            </span>
+          ) : (
+            <span className="font-semibold text-[#374151] whitespace-nowrap">
+              {activeSlotIndex === 0 ? "Template Foto Utama" : `Template Foto Galeri ${activeSlotIndex + 1}`}
+            </span>
+          )}
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums whitespace-nowrap">1000 × 1250 px (4:5)</span>
           {activeSlot.imageUrl && !showBefore && (

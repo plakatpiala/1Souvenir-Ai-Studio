@@ -160,7 +160,7 @@ export function RightInspectorPanel({
             >
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-[#92400E]">
-                  Jenis Plakat Terdeteksi AI
+                  Jenis Plakat Terdeteksi
                 </p>
                 <p className="text-xs font-bold text-[#111827] truncate mt-0.5">
                   {meta.detectedPlaqueType}

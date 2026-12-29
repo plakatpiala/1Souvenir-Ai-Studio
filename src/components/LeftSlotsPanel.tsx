@@ -169,7 +169,7 @@ export function LeftSlotsPanel({
               {isExtractingZip ? "Mengekstrak File .ZIP..." : "Unggah Foto atau .ZIP"}
             </span>
             <span className="text-[11px] text-[#6B7280] leading-snug">
-              JPG, PNG, WEBP, atau .ZIP banyak gambar — deteksi jenis plakat otomatis
+              JPG, PNG, WEBP, atau .ZIP banyak gambar — deteksi jenis plakat otomatis dari nama file
             </span>
           </button>
         </div>
@@ -440,16 +440,14 @@ export function LeftSlotsPanel({
               <>
                 <Sparkles className="w-4 h-4 text-[#FFA000]" aria-hidden="true" />
                 <span>
-                  {detectedPlaqueType
-                    ? `Analisis Ulang AI (${populatedCount} Foto)`
-                    : `Deteksi & Proses AI (${populatedCount > 0 ? populatedCount : 3} Foto)`}
+                  Luruskan &amp; Analisis AI ({populatedCount > 0 ? populatedCount : 3} Foto)
                 </span>
               </>
             )}
           </button>
 
           <p className="text-[11px] text-[#6B7280] leading-relaxed">
-            Otomatis berjalan saat unggah: deteksi jenis plakat, luruskan foto, atur posisi tengah 100%, dan buat SEO slug.
+            Jenis plakat &amp; kategori otomatis dibaca dari nama file saat unggah. Klik tombol di atas jika ingin meluruskan posisi foto dengan AI.
           </p>
 
           {/* AI Result Summary or Real Error Feedback */}

@@ -40,6 +40,7 @@ import {
   isZipFile,
   type ExtractedImageItem,
 } from "./utils/zipImport";
+import { detectProductFromFilenames } from "./utils/filenameDetector";
 import { TopHeader } from "./components/TopHeader";
 import { LeftSlotsPanel } from "./components/LeftSlotsPanel";
 import { CenterCanvasStage } from "./components/CenterCanvasStage";
@@ -402,26 +403,68 @@ export default function App() {
             : slot
         );
 
-        const shouldAutoDetect =
+        const slotFileNames = updatedSlots
+          .map((s) => s.fileName)
+          .filter((name): name is string => Boolean(name));
+        const detected = detectProductFromFilenames(
+          slotFileNames,
+          activeProduct.label,
+          categoriesRef.current
+        );
+
+        const shouldUpdateMeta =
           targetSlot === 0 || !activeProduct.meta.detectedPlaqueType;
+
+        let nextMeta = activeProduct.meta;
+        if (shouldUpdateMeta) {
+          const currentCats = categoriesRef.current;
+          const catChanged = detected.categoryCode !== activeProduct.meta.categoryCode;
+          const matchedCat = currentCats.find((c) => c.code === detected.categoryCode);
+          const nextSeq = catChanged
+            ? (matchedCat ? matchedCat.lastNumber + 1 : 1)
+            : activeProduct.meta.sequenceNumber;
+
+          if (catChanged && matchedCat) {
+            const updatedCats = currentCats.map((c) =>
+              c.code === detected.categoryCode
+                ? { ...c, lastNumber: Math.max(c.lastNumber, nextSeq) }
+                : c
+            );
+            categoriesRef.current = updatedCats;
+            setCategories(updatedCats);
+            saveCategories(updatedCats);
+          }
+
+          nextMeta = {
+            categoryCode: detected.categoryCode,
+            sequenceNumber: nextSeq,
+            seoSlug: detected.seoSlug || activeProduct.meta.seoSlug,
+            detectedSummary: detected.detectedSummary,
+            detectedPlaqueType: detected.detectedPlaqueType,
+          };
+        }
 
         updateActiveProduct((item) => ({
           ...item,
           slots: updatedSlots,
-          status: shouldAutoDetect ? "queued" : item.status,
+          meta: nextMeta,
+          status: "done",
           error: null,
         }));
         setActiveSlotIndex(targetSlot);
         setShowBefore(false);
-
-        if (shouldAutoDetect) {
-          const runId = ++analysisRunIdRef.current;
-          void analyzeBatchTargets([{ id: activeProduct.id, slots: updatedSlots }], runId);
+        if (shouldUpdateMeta) {
+          showToast(
+            `Terdeteksi dari nama file: ${nextMeta.detectedPlaqueType} (${formatProductCode(
+              nextMeta.categoryCode,
+              nextMeta.sequenceNumber
+            )}).`
+          );
         }
         return;
       }
 
-      // ZIP archive or multi-image upload
+      // ZIP archive or multi-image upload — instant filename-based grouping & plaque detection
       setIsExtractingZip(true);
       try {
         const { groups, totalImages, hasZipSource } = await extractImagesFromFiles(files);
@@ -434,9 +477,18 @@ export default function App() {
           return;
         }
 
-        const runId = ++analysisRunIdRef.current;
+        // Cancel any previous in-flight manual AI request
+        analysisRunIdRef.current += 1;
 
-        // Single product set (1..3 images)
+        const workingCats = categoriesRef.current.map((c) => ({ ...c }));
+        const allocateSequence = (categoryCode: string): number => {
+          const cat = workingCats.find((c) => c.code === categoryCode);
+          if (!cat) return 1;
+          cat.lastNumber += 1;
+          return cat.lastNumber;
+        };
+
+        // Single product set (1..3 images belonging to 1 product)
         if (groups.length === 1) {
           const group = groups[0];
           const nextSlots =
@@ -462,60 +514,75 @@ export default function App() {
                 })()
               : buildSlotsFromExtracted(group.items);
 
+          const detected = detectProductFromFilenames(
+            group.items.map((i) => i.name),
+            group.label,
+            workingCats
+          );
+          const nextSeq = allocateSequence(detected.categoryCode);
+          categoriesRef.current = workingCats;
+          setCategories(workingCats);
+          saveCategories(workingCats);
+
           updateActiveProduct((item) => ({
             ...item,
             label: group.label || item.label,
             slots: nextSlots,
-            status: "queued",
+            meta: {
+              categoryCode: detected.categoryCode,
+              sequenceNumber: nextSeq,
+              seoSlug: detected.seoSlug,
+              detectedSummary: detected.detectedSummary,
+              detectedPlaqueType: detected.detectedPlaqueType,
+            },
+            status: "done",
             error: null,
           }));
           setActiveSlotIndex(targetSlot ?? 0);
           setShowBefore(false);
           showToast(
-            `${totalImages} foto dimuat${hasZipSource ? " dari .ZIP" : ""}. Mendeteksi jenis plakat...`
+            `${totalImages} foto dimuat${hasZipSource ? " dari .ZIP" : ""} — ${
+              detected.detectedPlaqueType
+            } (${formatProductCode(detected.categoryCode, nextSeq)}).`
           );
-
-          void analyzeBatchTargets([{ id: activeProduct.id, slots: nextSlots }], runId);
           return;
         }
 
-        // Multi-product batch (4+ images or multiple product folders inside ZIP)
-        const currentCats = categoriesRef.current;
-        const firstCat = currentCats[0] ?? {
-          code: "PK",
-          name: "Plakat Kayu",
-          lastNumber: 821,
-        };
-
+        // Multi-product batch (multiple products detected from filenames / ZIP folders)
         const newBatchItems: ProductBatchItem[] = groups.map((group, idx) => {
           const nextId = `prod-${batchIdCounterRef.current++}`;
+          const detected = detectProductFromFilenames(
+            group.items.map((i) => i.name),
+            group.label,
+            workingCats
+          );
+          const nextSeq = allocateSequence(detected.categoryCode);
           return {
             id: nextId,
             label: group.label || `Produk ${idx + 1}`,
             slots: buildSlotsFromExtracted(group.items),
             meta: {
-              categoryCode: firstCat.code,
-              sequenceNumber: firstCat.lastNumber + idx + 1,
-              seoSlug: "",
-              detectedSummary: "",
-              detectedPlaqueType: "",
+              categoryCode: detected.categoryCode,
+              sequenceNumber: nextSeq,
+              seoSlug: detected.seoSlug,
+              detectedSummary: detected.detectedSummary,
+              detectedPlaqueType: detected.detectedPlaqueType,
             },
-            status: "queued",
+            status: "done",
             error: null,
           };
         });
+
+        categoriesRef.current = workingCats;
+        setCategories(workingCats);
+        saveCategories(workingCats);
 
         setBatchItems(newBatchItems);
         setActiveProductId(newBatchItems[0].id);
         setActiveSlotIndex(0);
         setShowBefore(false);
         showToast(
-          `${totalImages} foto dikelompokkan jadi ${newBatchItems.length} produk. Mendeteksi jenis plakat otomatis...`
-        );
-
-        void analyzeBatchTargets(
-          newBatchItems.map((item) => ({ id: item.id, slots: item.slots })),
-          runId
+          `${totalImages} foto otomatis dikelompokkan & dideteksi jadi ${newBatchItems.length} produk dari nama file.`
         );
       } catch (err: unknown) {
         showToast(
@@ -527,7 +594,7 @@ export default function App() {
         setIsExtractingZip(false);
       }
     },
-    [activeProduct, analyzeBatchTargets, showToast, updateActiveProduct]
+    [activeProduct, showToast, updateActiveProduct]
   );
 
   const handleNewProduct = useCallback(() => {
@@ -977,6 +1044,7 @@ export default function App() {
             assets={brandAssets}
             showBefore={showBefore}
             showGrid={showGrid}
+            isAnalyzing={isAnalyzing}
             isDownloadingSingle={isDownloadingSingle}
             onSelectSlot={setActiveSlotIndex}
             onToggleBefore={() => setShowBefore((v) => !v)}

@@ -1,5 +1,9 @@
 import JSZip from "jszip";
 import { loadImageElement } from "./canvasComposer";
+import {
+  extractProductKeyFromFilename,
+  normalizeFilenameStem,
+} from "./filenameDetector";
 
 export interface RawImageEntry {
   path: string;
@@ -85,16 +89,6 @@ function stripCommonWrapperDirs(paths: string[]): string[] {
   return current.map((parts) => parts.join("/"));
 }
 
-function extractFilenamePrefix(filename: string): string | null {
-  const stem = filename.replace(/\.[^.]+$/, "").trim();
-  const dashParts = stem.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
-  if (dashParts.length >= 2) {
-    // Drop the last descriptor segment (e.g. "Detail Serong" / "Dalam Kemasan" / "Tampak Depan")
-    return dashParts.slice(0, dashParts.length - 1).join(" - ");
-  }
-  return null;
-}
-
 function scoreMainCandidate(name: string): number {
   let score = 0;
   if (MAIN_SHOT_HINT_REGEX.test(name)) score += 10;
@@ -141,14 +135,58 @@ function chunkIntoSets<T extends RawImageEntry>(
   return result;
 }
 
+function isGenericCameraName(key: string): boolean {
+  return /^(img|dsc|pxl|mvimg|photo|image|pic|whatsapp\s*image|screenshot)$/i.test(
+    key.trim()
+  );
+}
+
+function groupFlatItemsByFilename<T extends RawImageEntry>(
+  flatItems: T[]
+): GroupedImageSet<T>[] | null {
+  const keyMap = new Map<string, { displayLabel: string; items: T[] }>();
+  let nonGenericCount = 0;
+
+  for (const item of flatItems) {
+    const key = extractProductKeyFromFilename(item.name);
+    const canonical = key.toLowerCase();
+    if (!canonical || isGenericCameraName(canonical)) continue;
+    nonGenericCount += 1;
+    const existing = keyMap.get(canonical);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      keyMap.set(canonical, { displayLabel: key, items: [item] });
+    }
+  }
+
+  const distinctKeys = Array.from(keyMap.keys()).sort(naturalCompare);
+  // Group by filename whenever multiple products are cleanly distinguished by filename
+  // (e.g., 2+ distinct keys where at least one product has 2+ shots OR multiple distinct products)
+  const hasStructuredMultiProduct =
+    nonGenericCount === flatItems.length &&
+    distinctKeys.length >= 2 &&
+    distinctKeys.some((k) => (keyMap.get(k)?.items.length ?? 0) >= 2);
+
+  if (!hasStructuredMultiProduct) return null;
+
+  const groups: GroupedImageSet<T>[] = [];
+  for (const key of distinctKeys) {
+    const entry = keyMap.get(key)!;
+    groups.push(...chunkIntoSets(entry.items, entry.displayLabel));
+  }
+  return groups;
+}
+
 /**
  * Pure grouping logic for multi-image or ZIP imports.
  * - Filters unsupported/system files (__MACOSX, dotfiles, non-images).
  * - Strips single top-level wrapper folder(s) inside ZIPs.
  * - Groups by subdirectory when multiple product folders exist.
- * - For flat lists of >3 images, groups by structured " - " filename prefix when available,
- *   otherwise chunks sequentially into 3-photo product sets.
- * - Prioritizes main-shot filename hints (e.g. "Tampak Depan", "Utama") into Slot 1.
+ * - For flat lists (or within a single folder), groups per product directly from filenames
+ *   (handling spaces, underscores, " - " view suffixes, and trailing numbers), falling back
+ *   to sequential sets of 3 for generic camera filenames like IMG_1..IMG_6.
+ * - Prioritizes main-shot filename hints (e.g. "Tampak Depan", "Kotak Terbuka", "Utama") into Slot 1.
  */
 export function groupImageEntriesIntoSets<T extends RawImageEntry>(
   entries: T[]
@@ -175,48 +213,34 @@ export function groupImageEntriesIntoSets<T extends RawImageEntry>(
       const folderItems = enriched
         .filter((e) => e.dir === dir)
         .map((e) => e.item);
-      const cleanLabel = dir.split("/").pop() || "Produk";
-      groups.push(...chunkIntoSets(folderItems, cleanLabel));
+      const byFilename =
+        folderItems.length > 3 ? groupFlatItemsByFilename(folderItems) : null;
+      if (byFilename) {
+        groups.push(...byFilename);
+      } else {
+        const cleanLabel = normalizeFilenameStem(dir.split("/").pop() || "Produk");
+        groups.push(...chunkIntoSets(folderItems, cleanLabel));
+      }
     }
     return groups;
   }
 
   // Case 2: Flat list of images (or all inside one folder)
   const flatItems = enriched.map((e) => e.item);
+
+  // Check filename-based product grouping even for <= 3 images if 2+ distinct products exist!
+  const byFilename = groupFlatItemsByFilename(flatItems);
+  if (byFilename) return byFilename;
+
   if (flatItems.length <= 3) {
-    const folderLabel = uniqueDirs[0]?.split("/").pop() || "Produk 1";
+    const keyLabel = extractProductKeyFromFilename(flatItems[0].name);
+    const folderLabel =
+      uniqueDirs[0]?.split("/").pop() ||
+      (keyLabel && !isGenericCameraName(keyLabel) ? keyLabel : "Produk 1");
     return [{ label: folderLabel, items: sortSetItemsForSlots(flatItems) }];
   }
 
-  // Try grouping flat multi-product files by structured " - " prefix
-  const prefixMap = new Map<string, T[]>();
-  let matchedPrefixCount = 0;
-  for (const item of flatItems) {
-    const prefix = extractFilenamePrefix(item.name);
-    if (prefix) {
-      matchedPrefixCount += 1;
-      const list = prefixMap.get(prefix) ?? [];
-      list.push(item);
-      prefixMap.set(prefix, list);
-    }
-  }
-
-  const distinctPrefixes = Array.from(prefixMap.keys()).sort(naturalCompare);
-  const hasGroupedPrefixes =
-    matchedPrefixCount === flatItems.length &&
-    distinctPrefixes.length >= 2 &&
-    distinctPrefixes.some((p) => (prefixMap.get(p)?.length ?? 0) >= 2);
-
-  if (hasGroupedPrefixes) {
-    const groups: GroupedImageSet<T>[] = [];
-    for (const prefix of distinctPrefixes) {
-      const list = prefixMap.get(prefix) ?? [];
-      groups.push(...chunkIntoSets(list, prefix));
-    }
-    return groups;
-  }
-
-  // Default fallback: natural sort and chunk into sets of 3
+  // Default fallback for generic camera names (IMG_1..IMG_7): natural sort and chunk into sets of 3
   return chunkIntoSets(flatItems, "");
 }
 

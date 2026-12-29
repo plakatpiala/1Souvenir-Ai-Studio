@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { SOUVENIR_TRAINING_REFERENCES } from "./_trainingReferences";
+import { SOUVENIR_TRAINING_REFERENCES } from "./_trainingReferences.js";
 
 export interface ImagePayload {
   slotIndex: number;

@@ -2,7 +2,7 @@ import {
   analyzeProductSetWithGemini,
   isValidImagePayload,
   type CategoryItem,
-} from "./_analyzeCore";
+} from "./_analyzeCore.js";
 
 interface VercelRequestLike {
   method?: string;

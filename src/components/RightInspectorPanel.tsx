@@ -152,6 +152,26 @@ export function RightInspectorPanel({
             </p>
           </div>
 
+          {/* Detected Plaque Type Indicator */}
+          {meta.detectedPlaqueType && (
+            <div
+              data-testid="inspector-detected-plaque"
+              className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-2 flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#92400E]">
+                  Jenis Plakat Terdeteksi AI
+                </p>
+                <p className="text-xs font-bold text-[#111827] truncate mt-0.5">
+                  {meta.detectedPlaqueType}
+                </p>
+              </div>
+              <span className="font-mono text-[11px] font-bold text-[#92400E] bg-[#FEF3C7] px-1.5 py-0.5 rounded shrink-0">
+                {meta.categoryCode}
+              </span>
+            </div>
+          )}
+
           {/* Kategori & Nomor Urut */}
           <div className="grid grid-cols-12 gap-2">
             <div className="col-span-7 flex flex-col gap-1">
@@ -382,14 +402,14 @@ export function RightInspectorPanel({
           />
         </section>
 
-        {/* SECTION 3: TEMPLATE & WATERMARK */}
+        {/* SECTION 3: TEMPLATE KANVAS (Watermark terkunci default) */}
         <section className="p-3.5 flex flex-col gap-2.5">
           <div>
             <h2 className="text-xs font-bold tracking-tight text-[#111827]">
-              Template & Watermark
+              Template Kanvas
             </h2>
             <p className="text-[11px] text-[#6B7280] mt-0.5">
-              Sinkron otomatis antara Foto Utama & Galeri
+              Watermark tengah otomatis mengikuti standar default 1SOUVENIR
             </p>
           </div>
 
@@ -411,37 +431,6 @@ export function RightInspectorPanel({
               label="Logo Kecil Kiri Atas (Galeri)"
               checked={template.showGalleryLogo}
               onChange={(v) => onChangeTemplate({ showGalleryLogo: v })}
-            />
-            <ToggleRow
-              id="tpl-watermark"
-              label="Watermark Tengah Monokrom"
-              checked={template.showWatermark}
-              onChange={(v) => onChangeTemplate({ showWatermark: v })}
-            />
-          </div>
-
-          <div className="pt-1 flex flex-col gap-3">
-            <SliderRow
-              id="tpl-wm-opacity"
-              label="Opacity Watermark"
-              value={template.watermarkOpacity}
-              min={0}
-              max={60}
-              step={1}
-              unit="%"
-              disabled={!template.showWatermark}
-              onChange={(v) => onChangeTemplate({ watermarkOpacity: v })}
-            />
-            <SliderRow
-              id="tpl-wm-scale"
-              label="Ukuran Watermark"
-              value={template.watermarkScale}
-              min={50}
-              max={150}
-              step={2}
-              unit="%"
-              disabled={!template.showWatermark}
-              onChange={(v) => onChangeTemplate({ watermarkScale: v })}
             />
           </div>
         </section>

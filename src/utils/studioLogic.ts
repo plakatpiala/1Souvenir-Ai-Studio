@@ -272,12 +272,23 @@ export function reorderSlots(
 
 export function parseAndValidateAnalysisResponse(
   raw: unknown,
-  validCodes: string[]
+  validCodes: string[],
+  categoryNames?: Record<string, string>
 ): AiAnalysisResult {
   const rec = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const rawCode = typeof rec.categoryCode === "string" ? rec.categoryCode.trim().toUpperCase() : "PK";
   const fallbackCode = validCodes[0] || "PK";
   const categoryCode = validCodes.includes(rawCode) ? rawCode : fallbackCode;
+
+  const fallbackTypeName =
+    categoryNames?.[categoryCode] ||
+    DEFAULT_CATEGORIES.find((c) => c.code === categoryCode)?.name ||
+    "Plakat Souvenir";
+
+  const detectedPlaqueType =
+    typeof rec.detectedPlaqueType === "string" && rec.detectedPlaqueType.trim().length > 0
+      ? rec.detectedPlaqueType.trim().slice(0, 60)
+      : fallbackTypeName;
 
   const mainRotationAngle = Number(
     clamp(Number(rec.mainRotationAngle ?? 0), -20, 20).toFixed(1)
@@ -316,6 +327,7 @@ export function parseAndValidateAnalysisResponse(
 
   return {
     categoryCode,
+    detectedPlaqueType,
     mainRotationAngle,
     mainBoundingBox,
     galleryBoundingBoxes,

@@ -1,6 +1,9 @@
 import React, { useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowUpToLine,
+  CheckCircle2,
+  FolderArchive,
   GripVertical,
   ImagePlus,
   Loader2,
@@ -8,16 +11,24 @@ import {
   SunMedium,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
-import type { PhotoSlot, SlotIndex } from "../types/studio";
+import type { PhotoSlot, ProductBatchItem, SlotIndex } from "../types/studio";
+import { formatProductCode } from "../utils/studioLogic";
 
 interface LeftSlotsPanelProps {
   slots: PhotoSlot[];
   activeSlotIndex: SlotIndex;
+  batchItems: ProductBatchItem[];
+  activeProductId: string;
+  isExtractingZip: boolean;
   isAnalyzing: boolean;
+  detectedPlaqueType?: string;
   aiSummary: string;
   aiError: string | null;
   allAutoBrighten: boolean;
+  onSelectProduct: (productId: string) => void;
+  onRemoveProduct: (productId: string) => void;
   onSelectSlot: (index: SlotIndex) => void;
   onUploadFiles: (files: FileList | File[], targetSlot?: SlotIndex) => void;
   onSwapToMain: (fromIndex: 1 | 2) => void;
@@ -25,7 +36,6 @@ interface LeftSlotsPanelProps {
   onRemoveSlot: (index: SlotIndex) => void;
   onAnalyzeAll: () => void;
   onToggleAllAutoBrighten: (enabled: boolean) => void;
-  onLoadSampleSet: () => void;
 }
 
 const SLOT_LABELS: Record<SlotIndex, { short: string; desc: string }> = {
@@ -37,10 +47,16 @@ const SLOT_LABELS: Record<SlotIndex, { short: string; desc: string }> = {
 export function LeftSlotsPanel({
   slots,
   activeSlotIndex,
+  batchItems,
+  activeProductId,
+  isExtractingZip,
   isAnalyzing,
+  detectedPlaqueType,
   aiSummary,
   aiError,
   allAutoBrighten,
+  onSelectProduct,
+  onRemoveProduct,
   onSelectSlot,
   onUploadFiles,
   onSwapToMain,
@@ -48,7 +64,6 @@ export function LeftSlotsPanel({
   onRemoveSlot,
   onAnalyzeAll,
   onToggleAllAutoBrighten,
-  onLoadSampleSet,
 }: LeftSlotsPanelProps) {
   const multiInputRef = useRef<HTMLInputElement | null>(null);
   const singleInputRef = useRef<HTMLInputElement | null>(null);
@@ -58,6 +73,10 @@ export function LeftSlotsPanel({
   const [dragOverSlot, setDragOverSlot] = useState<SlotIndex | null>(null);
 
   const populatedCount = slots.filter((s) => Boolean(s.imageUrl)).length;
+  const hasMultipleBatch = batchItems.length > 1;
+  const analyzingBatchCount = batchItems.filter(
+    (item) => item.status === "analyzing" || item.status === "queued"
+  ).length;
 
   const handleDropzoneDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -91,7 +110,7 @@ export function LeftSlotsPanel({
           </span>
         </div>
 
-        {/* Multi-upload Dropzone */}
+        {/* Multi-upload & .ZIP Dropzone */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -108,10 +127,10 @@ export function LeftSlotsPanel({
           <input
             ref={multiInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,.zip,application/zip,application/x-zip-compressed"
             multiple
             className="hidden"
-            aria-label="Unggah 3 foto produk sekaligus"
+            aria-label="Unggah foto produk atau file ZIP sekaligus"
             onChange={(e) => {
               if (e.target.files && e.target.files.length > 0) {
                 onUploadFiles(e.target.files);
@@ -135,32 +154,134 @@ export function LeftSlotsPanel({
 
           <button
             type="button"
+            disabled={isExtractingZip}
             onClick={() => multiInputRef.current?.click()}
-            className="w-full flex flex-col items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FFA000] rounded-lg py-1"
+            className="w-full flex flex-col items-center gap-1.5 cursor-pointer disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-[#FFA000] rounded-lg py-1"
           >
             <div className="w-8 h-8 rounded-lg bg-[#FFFFFF] border border-[#E5E7EB] flex items-center justify-center text-[#374151]">
-              <Upload className="w-4 h-4" aria-hidden="true" />
+              {isExtractingZip ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#FFA000]" aria-hidden="true" />
+              ) : (
+                <Upload className="w-4 h-4" aria-hidden="true" />
+              )}
             </div>
             <span className="text-xs font-semibold text-[#111827]">
-              Unggah 3 Foto Sekaligus
+              {isExtractingZip ? "Mengekstrak File .ZIP..." : "Unggah Foto atau .ZIP"}
             </span>
             <span className="text-[11px] text-[#6B7280] leading-snug">
-              Tarik & lepas JPG, PNG, atau WEBP ke sini
+              JPG, PNG, WEBP, atau .ZIP banyak gambar — deteksi jenis plakat otomatis
             </span>
           </button>
-
-          {populatedCount === 0 && (
-            <div className="mt-2.5 pt-2.5 border-t border-[#E5E7EB]">
-              <button
-                type="button"
-                onClick={onLoadSampleSet}
-                className="text-[11px] font-semibold text-[#B45309] hover:text-[#92400E] underline underline-offset-2 cursor-pointer"
-              >
-                Muat contoh 3 foto (PK 822)
-              </button>
-            </div>
-          )}
         </div>
+
+        {/* Multi-Product Batch Queue (shown when ZIP / multi-upload produces 2+ products) */}
+        {hasMultipleBatch && (
+          <div
+            data-testid="batch-product-queue"
+            className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-2.5 flex flex-col gap-2"
+          >
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <FolderArchive className="w-3.5 h-3.5 text-[#B45309] shrink-0" aria-hidden="true" />
+                <span className="text-[11px] font-bold text-[#111827] truncate">
+                  Antrean Batch ({batchItems.length} Produk)
+                </span>
+              </div>
+              {analyzingBatchCount > 0 && (
+                <span className="text-[10px] font-medium text-[#B45309] whitespace-nowrap">
+                  AI memproses...
+                </span>
+              )}
+            </div>
+
+            <div
+              role="list"
+              aria-label="Daftar Produk dalam Batch ZIP"
+              className="flex flex-col gap-1 max-h-44 overflow-y-auto pr-0.5"
+            >
+              {batchItems.map((item, idx) => {
+                const active = item.id === activeProductId;
+                const thumb = item.slots.find((s) => Boolean(s.imageUrl))?.imageUrl;
+                const count = item.slots.filter((s) => Boolean(s.imageUrl)).length;
+                const code = formatProductCode(item.meta.categoryCode, item.meta.sequenceNumber);
+
+                return (
+                  <div
+                    key={item.id}
+                    role="listitem"
+                    className={`rounded-lg border flex items-center gap-2 p-1.5 transition-colors ${
+                      active
+                        ? "border-[#FFA000] bg-[#FFFFFF]"
+                        : "border-transparent bg-[#FFFFFF]/70 hover:border-[#D1D5DB]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectProduct(item.id)}
+                      className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <div className="w-8 h-10 rounded overflow-hidden bg-[#F4F5F7] border border-[#E5E7EB] shrink-0 flex items-center justify-center">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={`Produk ${idx + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <ImagePlus className="w-3 h-3 text-[#9CA3AF]" aria-hidden="true" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] font-bold text-[#111827] tabular-nums">
+                            {code}
+                          </span>
+                          <span className="text-[10px] text-[#9CA3AF]">·</span>
+                          <span className="text-[10px] text-[#6B7280] tabular-nums">
+                            {count} foto
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-medium text-[#374151] truncate">
+                          {item.meta.detectedPlaqueType || item.label}
+                        </p>
+                      </div>
+
+                      <div className="shrink-0">
+                        {item.status === "analyzing" || item.status === "queued" ? (
+                          <Loader2
+                            className="w-3.5 h-3.5 animate-spin text-[#FFA000]"
+                            aria-label="Sedang mendeteksi"
+                          />
+                        ) : item.status === "done" ? (
+                          <CheckCircle2
+                            className="w-3.5 h-3.5 text-[#16A34A]"
+                            aria-label="Terdeteksi"
+                          />
+                        ) : item.status === "error" ? (
+                          <AlertCircle
+                            className="w-3.5 h-3.5 text-[#DC2626]"
+                            aria-label="Gagal deteksi"
+                          />
+                        ) : null}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemoveProduct(item.id)}
+                      aria-label={`Hapus ${item.label} dari antrean`}
+                      className="p-1 text-[#9CA3AF] hover:text-[#DC2626] rounded hover:bg-[#FEF2F2] transition-colors cursor-pointer shrink-0"
+                    >
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* 3 Slot Cards */}
         <div className="flex flex-col gap-2" role="list" aria-label="Daftar 3 Slot Foto">
@@ -302,7 +423,7 @@ export function LeftSlotsPanel({
           })}
         </div>
 
-        {/* Primary AI Analysis CTA */}
+        {/* AI Auto-Detect Status & Manual Re-Run CTA */}
         <div className="pt-1 flex flex-col gap-2.5">
           <button
             type="button"
@@ -313,20 +434,22 @@ export function LeftSlotsPanel({
             {isAnalyzing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-[#FFA000]" aria-hidden="true" />
-                <span>Menganalisis Set Foto...</span>
+                <span>Mendeteksi Jenis Plakat...</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4 text-[#FFA000]" aria-hidden="true" />
                 <span>
-                  Proses Semua dengan AI ({populatedCount > 0 ? populatedCount : 3} Foto)
+                  {detectedPlaqueType
+                    ? `Analisis Ulang AI (${populatedCount} Foto)`
+                    : `Deteksi & Proses AI (${populatedCount > 0 ? populatedCount : 3} Foto)`}
                 </span>
               </>
             )}
           </button>
 
           <p className="text-[11px] text-[#6B7280] leading-relaxed">
-            Deteksi kategori, luruskan Foto Utama, atur auto-center 3 foto, dan buat SEO slug otomatis.
+            Otomatis berjalan saat unggah: deteksi jenis plakat, luruskan foto, atur posisi tengah 100%, dan buat SEO slug.
           </p>
 
           {/* AI Result Summary or Real Error Feedback */}
@@ -339,10 +462,17 @@ export function LeftSlotsPanel({
             </div>
           )}
 
-          {!aiError && aiSummary && (
-            <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-[11px] text-[#374151] leading-relaxed">
-              <span className="font-semibold text-[#111827]">Hasil AI: </span>
-              {aiSummary}
+          {!aiError && (detectedPlaqueType || aiSummary) && (
+            <div
+              data-testid="left-detected-plaque"
+              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-[11px] text-[#374151] leading-relaxed flex flex-col gap-1"
+            >
+              {detectedPlaqueType && (
+                <div className="font-semibold text-[#111827]">
+                  Terdeteksi: <span className="text-[#B45309]">{detectedPlaqueType}</span>
+                </div>
+              )}
+              {aiSummary && <p>{aiSummary}</p>}
             </div>
           )}
         </div>

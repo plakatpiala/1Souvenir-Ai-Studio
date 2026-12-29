@@ -133,13 +133,26 @@ async function startServer() {
 Daftar kode kategori yang tersedia:
 ${categoryListText}
 
+Panduan deteksi jenis plakat/souvenir yang akurat:
+- Plakat Kayu ("PK"): badan utama kayu solid/MDF finishing politur, cat duco, atau plakat kayu lapis bludru (sering disertai plat logam/kuningan di permukaannya atau dalam box bludru).
+- Plakat Akrilik ("PA"): badan utama lembaran akrilik bening/berwarna ringan, potongan laser/UV print/grafir.
+- Plakat Kristal ("PKR"): bahan kaca kristal optik bening tebal, berat, tepi bevel berkilau, sering dengan laser 3D di dalam.
+- Plakat Logam ("PL"): badan utama dominan logam kuningan/stainless/cor logam tanpa papan kayu utama.
+- Plakat Resin ("PR"): bahan fiber/resin cor bening atau solid berwarna cetak 3D/custom.
+- Plakat Frame / Bingkai ("PB"): berbentuk bingkai kaca/pigura dinding atau meja.
+- Piala ("PI"): berbentuk trofi/piala bertangkai atau cawan penghargaan.
+- Miniatur ("MN"): replika miniatur gedung, alat berat, kapal, menara, monumen, atau mesin.
+- Medali ("MD"): keping medali bundar/custom dengan tali/pita leher.
+- Souvenir Lain ("SV"): produk souvenir selain kategori di atas.
+
 Berikan hasil dalam format JSON ketat sesuai skema:
 1. "categoryCode": Pilih 1 kode kategori yang paling tepat dari daftar di atas.
-2. "mainRotationAngle": Estimasi sudut koreksi rotasi dalam derajat (-20 sampai +20) khusus untuk meluruskan objek di SLOT 0 (Foto Utama) agar berdiri tegak lurus secara vertikal. Nilai positif memutar searah jarum jam, negatif berlawanan jarum jam. Jika sudah tegak, isi 0.
-3. "mainBoundingBox": Koordinat kotak pembatas objek utama di SLOT 0 dalam skala 0..1000 berupa array 4 angka [ymin, xmin, ymax, xmax] (ketat mengelilingi produk termasuk alas/box jika ada, tanpa memotong bagian produk).
-4. "galleryBoundingBoxes": Array berisi bounding box [ymin, xmin, ymax, xmax] (skala 0..1000) dan "rotationAngle" (-15 sampai +15 derajat, isi 0 jika sudah lurus atau memang sudut diagonal artistik, isi koreksi sudut jika foto tampak miring tidak sengaja) untuk setiap slot galeri yang dikirim (slotIndex 1 dan/atau 2).
-5. "seoSlug": Saran slug pendek ramah SEO berbahasa Indonesia dalam huruf kecil dipisah tanda hubung, 3-6 kata, tanpa kode kategori di depan (contoh: "plakat-kayu-lembaga-pendidikan-polri" atau "plakat-akrilik-penghargaan-bumn").
-6. "detectedSummary": Ringkasan singkat 1 kalimat Bahasa Indonesia tentang material dan detail produk yang terdeteksi.`;
+2. "detectedPlaqueType": Nama jenis plakat/souvenir yang spesifik & jelas dalam Bahasa Indonesia (2-5 kata, contoh: "Plakat Kayu Kombinasi Logam", "Plakat Akrilik UV Print", "Plakat Kristal Bevel", "Miniatur Bangunan Logam").
+3. "mainRotationAngle": Estimasi sudut koreksi rotasi dalam derajat (-20 sampai +20) khusus untuk meluruskan objek di SLOT 0 (Foto Utama) agar berdiri tegak lurus secara vertikal. Nilai positif memutar searah jarum jam, negatif berlawanan jarum jam. Jika sudah tegak, isi 0.
+4. "mainBoundingBox": Koordinat kotak pembatas objek utama di SLOT 0 dalam skala 0..1000 berupa array 4 angka [ymin, xmin, ymax, xmax] (ketat mengelilingi produk termasuk alas/box jika ada, tanpa memotong bagian produk).
+5. "galleryBoundingBoxes": Array berisi bounding box [ymin, xmin, ymax, xmax] (skala 0..1000) dan "rotationAngle" (-15 sampai +15 derajat, isi 0 jika sudah lurus atau memang sudut diagonal artistik, isi koreksi sudut jika foto tampak miring tidak sengaja) untuk setiap slot galeri yang dikirim (slotIndex 1 dan/atau 2).
+6. "seoSlug": Saran slug pendek ramah SEO berbahasa Indonesia dalam huruf kecil dipisah tanda hubung, 3-6 kata, tanpa kode kategori di depan (contoh: "plakat-kayu-lembaga-pendidikan-polri" atau "plakat-akrilik-penghargaan-bumn").
+7. "detectedSummary": Ringkasan singkat 1 kalimat Bahasa Indonesia tentang jenis plakat, material, warna, dan instansi/detail produk yang terdeteksi.`;
 
       contentBlocks.push({ type: "text", text: prompt });
 
@@ -147,7 +160,7 @@ Berikan hasil dalam format JSON ketat sesuai skema:
         model: "gemini-helium",
         input: contentBlocks,
         system_instruction:
-          "Kamu adalah sistem computer-vision ahli katalog fotografi produk souvenir korporat Indonesia. Selalu keluarkan JSON yang akurat, konsisten, dan presisi pada koordinat bounding box [ymin, xmin, ymax, xmax] skala 0 hingga 1000.",
+          "Kamu adalah sistem computer-vision ahli katalog fotografi produk souvenir dan plakat korporat Indonesia. Identifikasi jenis plakat (kayu, akrilik, kristal, logam, resin, frame, piala, miniatur, medali) secara akurat, dan selalu keluarkan JSON presisi pada koordinat bounding box [ymin, xmin, ymax, xmax] skala 0 hingga 1000.",
         generation_config: {
           thinking_level: "low",
         },
@@ -160,6 +173,10 @@ Berikan hasil dalam format JSON ketat sesuai skema:
               categoryCode: {
                 type: "string",
                 description: "Kode singkatan kategori produk yang cocok dari daftar.",
+              },
+              detectedPlaqueType: {
+                type: "string",
+                description: "Nama jenis plakat/souvenir spesifik dalam Bahasa Indonesia (2-5 kata).",
               },
               mainRotationAngle: {
                 type: "number",
@@ -200,6 +217,7 @@ Berikan hasil dalam format JSON ketat sesuai skema:
             },
             required: [
               "categoryCode",
+              "detectedPlaqueType",
               "mainRotationAngle",
               "mainBoundingBox",
               "galleryBoundingBoxes",

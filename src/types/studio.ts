@@ -31,6 +31,18 @@ export interface ProductMeta {
   sequenceNumber: number;
   seoSlug: string;
   detectedSummary: string;
+  detectedPlaqueType?: string;
+}
+
+export type BatchProductStatus = "idle" | "queued" | "analyzing" | "done" | "error";
+
+export interface ProductBatchItem {
+  id: string;
+  label: string;
+  slots: PhotoSlot[];
+  meta: ProductMeta;
+  status: BatchProductStatus;
+  error: string | null;
 }
 
 export interface TemplateConfig {
@@ -56,6 +68,7 @@ export interface BrandAssets {
 
 export interface AiAnalysisResult {
   categoryCode: string;
+  detectedPlaqueType: string;
   mainRotationAngle: number;
   mainBoundingBox: BoundingBox;
   galleryBoundingBoxes: Array<{

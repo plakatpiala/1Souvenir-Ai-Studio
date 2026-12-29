@@ -70,6 +70,7 @@ test("parseAndValidateAnalysisResponse clamps angles and validates categories", 
   const parsed = parseAndValidateAnalysisResponse(
     {
       categoryCode: "invalid_code",
+      detectedPlaqueType: "Plakat Kayu Kombinasi Logam",
       mainRotationAngle: 42,
       mainBoundingBox: [120, 180, 880, 820],
       galleryBoundingBoxes: [
@@ -83,7 +84,14 @@ test("parseAndValidateAnalysisResponse clamps angles and validates categories", 
   );
 
   assert.equal(parsed.categoryCode, "PK");
+  assert.equal(parsed.detectedPlaqueType, "Plakat Kayu Kombinasi Logam");
   assert.equal(parsed.mainRotationAngle, 20);
   assert.equal(parsed.seoSlug, "plakat-kayu-penghargaan");
   assert.equal(parsed.galleryBoundingBoxes.length, 2);
+
+  const fallbackType = parseAndValidateAnalysisResponse(
+    { categoryCode: "PA", mainRotationAngle: 0, mainBoundingBox: [100, 100, 900, 900] },
+    ["PK", "PA", "PKR"]
+  );
+  assert.equal(fallbackType.detectedPlaqueType, "Plakat Akrilik");
 });

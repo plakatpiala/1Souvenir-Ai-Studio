@@ -32,14 +32,13 @@ export function BrandAssetsModal({
   const [newStartNumber, setNewStartNumber] = useState("1");
   const [catError, setCatError] = useState<string | null>(null);
 
-  const watermarkInputRef = useRef<HTMLInputElement | null>(null);
   const colorLogoInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!isOpen) return null;
 
   const handlePngUpload = (
     file: File | undefined,
-    field: "watermarkLogoDataUrl" | "colorLogoDataUrl"
+    field: "colorLogoDataUrl"
   ) => {
     if (!file) return;
     const reader = new FileReader();
@@ -83,6 +82,7 @@ export function BrandAssetsModal({
   const handleSaveAll = () => {
     onSaveAssets({
       ...draftAssets,
+      watermarkLogoDataUrl: null,
       whatsappNumber: draftAssets.whatsappNumber.trim() || DEFAULT_WHATSAPP,
     });
     onSaveCategories(draftCategories.length > 0 ? draftCategories : DEFAULT_CATEGORIES);
@@ -230,61 +230,29 @@ export function BrandAssetsModal({
                   </div>
                 </div>
 
-                {/* Watermark Logo */}
+                {/* Watermark Logo (Default Locked) */}
                 <div className="rounded-xl border border-[#E5E7EB] p-3.5 flex flex-col gap-3">
                   <div>
                     <h3 className="text-xs font-bold text-[#111827]">
-                      Logo Watermark Full Putih (PNG)
+                      Logo Watermark Tengah (Default)
                     </h3>
                     <p className="text-[11px] text-[#6B7280] mt-0.5">
-                      Watermark putih transparan tepat di tengah area produk.
+                      Watermark putih resmi otomatis terpasang di tengah foto.
                     </p>
                   </div>
 
                   <div className="h-24 rounded-lg border border-dashed border-[#4B5563] bg-[#1F2937] flex items-center justify-center p-3 overflow-hidden">
                     <img
-                      src={draftAssets.watermarkLogoDataUrl || OFFICIAL_WATERMARK_LOGO_URL}
-                      alt="Preview Watermark Transparan 1SOUVENIR"
+                      src={OFFICIAL_WATERMARK_LOGO_URL}
+                      alt="Preview Watermark Resmi 1SOUVENIR"
                       referrerPolicy="no-referrer"
                       className="max-h-14 max-w-full object-contain opacity-80"
                     />
                   </div>
 
-                  <input
-                    ref={watermarkInputRef}
-                    type="file"
-                    accept="image/png,image/webp,image/svg+xml"
-                    className="hidden"
-                    onChange={(e) =>
-                      handlePngUpload(e.target.files?.[0], "watermarkLogoDataUrl")
-                    }
-                  />
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => watermarkInputRef.current?.click()}
-                      className="flex-1 h-8 px-2.5 text-xs font-semibold text-[#111827] bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg hover:bg-[#F3F4F6] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                      Ganti PNG
-                    </button>
-                    {draftAssets.watermarkLogoDataUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftAssets((prev) => ({
-                            ...prev,
-                            watermarkLogoDataUrl: null,
-                          }))
-                        }
-                        className="h-8 px-2.5 text-xs font-medium text-[#6B7280] hover:text-[#111827] border border-[#E5E7EB] rounded-lg cursor-pointer"
-                        title="Kembalikan ke watermark resmi bawaan"
-                      >
-                        Default
-                      </button>
-                    )}
-                  </div>
+                  <p className="text-[11px] text-[#6B7280]">
+                    Terkunci ke standar resmi 1SOUVENIR tanpa penyesuaian.
+                  </p>
                 </div>
               </div>
             </div>

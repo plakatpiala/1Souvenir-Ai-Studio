@@ -4,20 +4,28 @@ import { OFFICIAL_COLOR_LOGO_URL } from "../utils/sampleSet";
 interface TopHeaderProps {
   productCode: string;
   populatedCount: number;
+  batchCount: number;
   isExportingZip: boolean;
+  isExportingAllBatch: boolean;
   onNewProduct: () => void;
   onOpenAssetsModal: () => void;
   onDownloadZip: () => void;
+  onDownloadAllBatch: () => void;
 }
 
 export function TopHeader({
   productCode,
   populatedCount,
+  batchCount,
   isExportingZip,
+  isExportingAllBatch,
   onNewProduct,
   onOpenAssetsModal,
   onDownloadZip,
+  onDownloadAllBatch,
 }: TopHeaderProps) {
+  const hasMultipleBatch = batchCount > 1;
+
   return (
     <header className="h-14 shrink-0 bg-[#FFFFFF] border-b border-[#E5E7EB] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4">
       {/* Left: Official 1SOUVENIR Logo & active product code */}
@@ -65,27 +73,53 @@ export function TopHeader({
           className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3 text-xs font-semibold text-[#374151] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] hover:text-[#111827] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FFA000]"
         >
           <FolderCog className="w-3.5 h-3.5 text-[#6B7280]" aria-hidden="true" />
-          <span className="hidden sm:inline">Kelola Kode & Aset</span>
-          <span className="sm:hidden">Aset</span>
+          <span className="hidden lg:inline">Kelola Kode & Aset</span>
+          <span className="lg:hidden">Aset</span>
         </button>
+
+        {hasMultipleBatch && (
+          <button
+            type="button"
+            onClick={onDownloadZip}
+            disabled={populatedCount === 0 || isExportingZip || isExportingAllBatch}
+            className="hidden sm:inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 text-xs font-semibold text-[#374151] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] hover:text-[#111827] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FFA000]"
+          >
+            {isExportingZip ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Archive className="w-3.5 h-3.5 text-[#6B7280]" aria-hidden="true" />
+            )}
+            <span>{isExportingZip ? "Mengemas..." : "Set Ini (.ZIP)"}</span>
+          </button>
+        )}
 
         <button
           type="button"
-          onClick={onDownloadZip}
-          disabled={populatedCount === 0 || isExportingZip}
+          onClick={hasMultipleBatch ? onDownloadAllBatch : onDownloadZip}
+          disabled={
+            hasMultipleBatch
+              ? isExportingAllBatch || isExportingZip
+              : populatedCount === 0 || isExportingZip
+          }
           className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 text-xs font-bold text-[#111827] bg-[#FFA000] rounded-lg hover:bg-[#E68F00] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFA000]"
         >
-          {isExportingZip ? (
+          {isExportingAllBatch || isExportingZip ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
           ) : (
             <Archive className="w-3.5 h-3.5" aria-hidden="true" />
           )}
           <span className="hidden sm:inline">
-            {isExportingZip
+            {hasMultipleBatch
+              ? isExportingAllBatch
+                ? "Mengemas Semua..."
+                : `Download Semua (${batchCount} Produk .ZIP)`
+              : isExportingZip
               ? "Mengemas ZIP..."
               : `Download ${populatedCount > 0 ? populatedCount : 3} Foto (.ZIP)`}
           </span>
-          <span className="sm:hidden">.ZIP</span>
+          <span className="sm:hidden">
+            {hasMultipleBatch ? `${batchCount} .ZIP` : ".ZIP"}
+          </span>
         </button>
       </div>
     </header>

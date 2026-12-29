@@ -43,13 +43,23 @@ import {
   type ExtractedImageItem,
 } from "./utils/zipImport";
 import { detectProductFromFilenames } from "./utils/filenameDetector";
+import { getCompanyById, type CompanyId } from "./utils/companies";
 import { TopHeader } from "./components/TopHeader";
+import { CompanyHomeHub } from "./components/CompanyHomeHub";
 import { LeftSlotsPanel } from "./components/LeftSlotsPanel";
 import { CenterCanvasStage } from "./components/CenterCanvasStage";
+import { ComingSoonStage } from "./components/ComingSoonStage";
 import { RightInspectorPanel } from "./components/RightInspectorPanel";
 import { BrandAssetsModal } from "./components/BrandAssetsModal";
 
 type MobileTab = "slots" | "canvas" | "inspector";
+type AppViewMode = "home" | "studio";
+
+function getInitialViewMode(): AppViewMode {
+  if (typeof window === "undefined") return "home";
+  const params = new URLSearchParams(window.location.search);
+  return params.get("autostart") === "1" ? "studio" : "home";
+}
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -122,6 +132,9 @@ export default function App() {
   const [activeProductId, setActiveProductId] = useState<string>("prod-1");
   const [activeSlotIndex, setActiveSlotIndex] = useState<SlotIndex>(0);
 
+  const [viewMode, setViewMode] = useState<AppViewMode>(() => getInitialViewMode());
+  const [activeCompanyId, setActiveCompanyId] = useState<CompanyId>("1souvenir");
+  const [isRightSidebarOpen, setIsRightSidebarOpen] = useState<boolean>(true);
   const [showBefore, setShowBefore] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [isExtractingZip, setIsExtractingZip] = useState(false);
@@ -131,6 +144,9 @@ export default function App() {
   const [isAssetsModalOpen, setIsAssetsModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>("canvas");
+
+  const activeCompany = useMemo(() => getCompanyById(activeCompanyId), [activeCompanyId]);
+  const isCompanyActive = activeCompany.status === "active";
 
   const [wpSyncState, setWpSyncState] = useState<WordPressSyncState>({
     status: "local",
@@ -811,15 +827,64 @@ export default function App() {
     saveExportFormat(fmt);
   }, []);
 
+  const handleSelectCompany = useCallback((id: CompanyId) => {
+    setActiveCompanyId(id);
+    setViewMode("studio");
+    if (id !== "1souvenir") {
+      setMobileTab("canvas");
+    }
+  }, []);
+
+  if (viewMode === "home") {
+    return (
+      <>
+        <CompanyHomeHub
+          activeProductCode={productCode}
+          populatedCount={populatedCount}
+          onEnterCompany={handleSelectCompany}
+          onQuickOpenAssets={() => setIsAssetsModalOpen(true)}
+        />
+
+        {/* Modal Kelola Kode & Aset (also accessible from Home) */}
+        <BrandAssetsModal
+          key={isAssetsModalOpen ? "open" : "closed"}
+          isOpen={isAssetsModalOpen}
+          assets={brandAssets}
+          categories={categories}
+          onClose={() => setIsAssetsModalOpen(false)}
+          onSaveAssets={handleSaveAssets}
+          onSaveCategories={handleSaveCategories}
+        />
+
+        {/* Quiet Confirmation Toast */}
+        {toastMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-4 right-4 z-40 max-w-sm bg-[#111827] text-[#FFFFFF] text-xs font-medium px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 text-[#FFA000] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen lg:h-screen flex flex-col bg-[#F5F6F8] text-[#111827] lg:overflow-hidden">
       {/* 56px Top Header */}
       <TopHeader
+        activeCompany={activeCompany}
+        onSelectCompany={handleSelectCompany}
+        onGoHome={() => setViewMode("home")}
         productCode={productCode}
         populatedCount={populatedCount}
         batchCount={batchItems.length}
         isExportingZip={isExportingZip}
         isExportingAllBatch={isExportingAllBatch}
+        isRightSidebarOpen={isRightSidebarOpen}
+        onToggleRightSidebar={() => setIsRightSidebarOpen((v) => !v)}
         onNewProduct={handleNewProduct}
         onOpenAssetsModal={() => setIsAssetsModalOpen(true)}
         onDownloadZip={handleDownloadZip}
@@ -829,14 +894,21 @@ export default function App() {
       {/* Mobile / Tablet Panel Switcher (hidden on desktop >= 1024px) */}
       <nav
         aria-label="Navigasi Panel Studio"
-        className="lg:hidden bg-[#FFFFFF] border-b border-[#EAECEF] px-3 py-1.5 grid grid-cols-3 gap-1 shrink-0"
+        className={`lg:hidden bg-[#FFFFFF] border-b border-[#EAECEF] px-3 py-1.5 grid gap-1 shrink-0 ${
+          isCompanyActive ? "grid-cols-3" : "grid-cols-2"
+        }`}
       >
         {(
-          [
-            { id: "slots", label: `Slot (${populatedCount}/3)`, icon: Layers },
-            { id: "canvas", label: "Kanvas", icon: ImageIcon },
-            { id: "inspector", label: "Pengaturan", icon: SlidersHorizontal },
-          ] as const
+          isCompanyActive
+            ? ([
+                { id: "slots", label: `Slot (${populatedCount}/3)`, icon: Layers },
+                { id: "canvas", label: "Kanvas", icon: ImageIcon },
+                { id: "inspector", label: "Pengaturan", icon: SlidersHorizontal },
+              ] as const)
+            : ([
+                { id: "slots", label: "Perusahaan", icon: Layers },
+                { id: "canvas", label: "Pratinjau", icon: ImageIcon },
+              ] as const)
         ).map((tab) => {
           const Icon = tab.icon;
           const active = mobileTab === tab.id;
@@ -876,59 +948,78 @@ export default function App() {
             onRemoveProduct={handleRemoveProduct}
             onSelectSlot={(idx) => {
               setActiveSlotIndex(idx);
+              if (activeCompanyId !== "1souvenir") {
+                setActiveCompanyId("1souvenir");
+              }
               setMobileTab("canvas");
             }}
-            onUploadFiles={handleUploadFiles}
+            onUploadFiles={(files, targetSlot) => {
+              if (activeCompanyId !== "1souvenir") {
+                setActiveCompanyId("1souvenir");
+              }
+              void handleUploadFiles(files, targetSlot);
+            }}
             onSwapToMain={handleSwapToMain}
             onReorderSlots={handleReorderSlots}
             onRemoveSlot={handleRemoveSlot}
           />
         </div>
 
-        {/* Center Live 4:5 Canvas Stage */}
+        {/* Center Stage: Live 4:5 Canvas (1SOUVENIR) or Coming Soon Brand Stage */}
         <div
           className={`${
             mobileTab === "canvas" ? "flex" : "hidden"
           } lg:flex flex-1 min-w-0 min-h-0`}
         >
-          <CenterCanvasStage
-            slots={slots}
-            activeSlotIndex={activeSlotIndex}
-            meta={meta}
-            template={DEFAULT_TEMPLATE_CONFIG}
-            assets={brandAssets}
-            showBefore={showBefore}
-            showGrid={showGrid}
-            isDownloadingSingle={isDownloadingSingle}
-            onSelectSlot={setActiveSlotIndex}
-            onToggleBefore={() => setShowBefore((v) => !v)}
-            onToggleGrid={() => setShowGrid((v) => !v)}
-            onPanActiveSlot={handlePanActiveSlot}
-            onZoomActiveSlot={(scale) => handleChangeAdjustment("scale", scale)}
-            onResetActivePosition={handleResetActiveAdjustments}
-            onDownloadCurrent={handleDownloadCurrent}
-          />
+          {isCompanyActive ? (
+            <CenterCanvasStage
+              slots={slots}
+              activeSlotIndex={activeSlotIndex}
+              meta={meta}
+              template={DEFAULT_TEMPLATE_CONFIG}
+              assets={brandAssets}
+              showBefore={showBefore}
+              showGrid={showGrid}
+              isDownloadingSingle={isDownloadingSingle}
+              onSelectSlot={setActiveSlotIndex}
+              onToggleBefore={() => setShowBefore((v) => !v)}
+              onToggleGrid={() => setShowGrid((v) => !v)}
+              onPanActiveSlot={handlePanActiveSlot}
+              onZoomActiveSlot={(scale) => handleChangeAdjustment("scale", scale)}
+              onResetActivePosition={handleResetActiveAdjustments}
+              onDownloadCurrent={handleDownloadCurrent}
+            />
+          ) : (
+            <ComingSoonStage
+              company={activeCompany}
+              onGoHome={() => setViewMode("home")}
+              onBackToActive={() => handleSelectCompany("1souvenir")}
+            />
+          )}
         </div>
 
-        {/* Right Inspector Panel (320px) */}
-        <div
-          className={`${
-            mobileTab === "inspector" ? "flex" : "hidden"
-          } lg:flex flex-col lg:h-full min-h-0`}
-        >
-          <RightInspectorPanel
-            activeSlot={slots[activeSlotIndex]}
-            meta={meta}
-            categories={categories}
-            exportFormat={exportFormat}
-            onChangeMeta={handleChangeMeta}
-            onIncrementSequence={handleIncrementSequence}
-            onChangeCategory={handleChangeCategory}
-            onChangeAdjustment={handleChangeAdjustment}
-            onResetAdjustments={handleResetActiveAdjustments}
-            onChangeExportFormat={handleChangeExportFormat}
-          />
-        </div>
+        {/* Collapsible Right Inspector Panel (320px, hidden on desktop when toggled off or on Coming Soon brands) */}
+        {isCompanyActive && (
+          <div
+            className={`${
+              mobileTab === "inspector" ? "flex" : "hidden"
+            } ${isRightSidebarOpen ? "lg:flex" : "lg:hidden"} flex-col lg:h-full min-h-0`}
+          >
+            <RightInspectorPanel
+              activeSlot={slots[activeSlotIndex]}
+              meta={meta}
+              categories={categories}
+              exportFormat={exportFormat}
+              onCollapse={() => setIsRightSidebarOpen(false)}
+              onChangeMeta={handleChangeMeta}
+              onIncrementSequence={handleIncrementSequence}
+              onChangeCategory={handleChangeCategory}
+              onChangeAdjustment={handleChangeAdjustment}
+              onResetAdjustments={handleResetActiveAdjustments}
+              onChangeExportFormat={handleChangeExportFormat}
+            />
+          </div>
+        )}
       </div>
 
       {/* Modal Kelola Kode & Aset */}

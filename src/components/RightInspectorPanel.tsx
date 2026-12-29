@@ -1,4 +1,4 @@
-import { Plus, RotateCcw } from "lucide-react";
+import { PanelRightClose, Plus, RotateCcw } from "lucide-react";
 import type {
   CategoryConfig,
   ExportFormat,
@@ -13,6 +13,7 @@ interface RightInspectorPanelProps {
   meta: ProductMeta;
   categories: CategoryConfig[];
   exportFormat: ExportFormat;
+  onCollapse?: () => void;
   onChangeMeta: (patch: Partial<ProductMeta>) => void;
   onIncrementSequence: () => void;
   onChangeCategory: (code: string) => void;
@@ -152,6 +153,7 @@ export function RightInspectorPanel({
   meta,
   categories,
   exportFormat,
+  onCollapse,
   onChangeMeta,
   onIncrementSequence,
   onChangeCategory,
@@ -177,9 +179,22 @@ export function RightInspectorPanel({
       <div className="divide-y divide-[#F3F4F6]">
         {/* SECTION 1: INFO PRODUK */}
         <section className="p-4 flex flex-col gap-3">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B7280]">
-            Info Produk
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B7280]">
+              Info Produk
+            </h2>
+            {onCollapse && (
+              <button
+                type="button"
+                onClick={onCollapse}
+                title="Sembunyikan panel kanan"
+                aria-label="Sembunyikan panel kanan"
+                className="hidden lg:inline-flex items-center justify-center w-6 h-6 rounded-md text-[#9CA3AF] hover:text-[#111827] hover:bg-[#F3F4F6] transition-colors cursor-pointer"
+              >
+                <PanelRightClose className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
           {/* Kategori & Nomor Urut */}
           <div className="grid grid-cols-12 gap-x-2 gap-y-1.5">

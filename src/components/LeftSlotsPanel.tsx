@@ -1,6 +1,5 @@
 import React, { useRef, useState } from "react";
 import {
-  AlertCircle,
   ArrowUpToLine,
   CheckCircle2,
   FolderArchive,
@@ -10,7 +9,6 @@ import {
   RefreshCw,
   Trash2,
   Upload,
-  Wand2,
   X,
 } from "lucide-react";
 import type { PhotoSlot, ProductBatchItem, SlotIndex } from "../types/studio";
@@ -22,9 +20,6 @@ interface LeftSlotsPanelProps {
   batchItems: ProductBatchItem[];
   activeProductId: string;
   isExtractingZip: boolean;
-  isAnalyzing: boolean;
-  aiSummary: string;
-  aiError: string | null;
   onSelectProduct: (productId: string) => void;
   onRemoveProduct: (productId: string) => void;
   onSelectSlot: (index: SlotIndex) => void;
@@ -32,7 +27,6 @@ interface LeftSlotsPanelProps {
   onSwapToMain: (fromIndex: 1 | 2) => void;
   onReorderSlots: (fromIndex: SlotIndex, toIndex: SlotIndex) => void;
   onRemoveSlot: (index: SlotIndex) => void;
-  onAnalyzeAll: () => void;
 }
 
 const SLOT_LABELS: Record<SlotIndex, { short: string; desc: string }> = {
@@ -47,9 +41,6 @@ export function LeftSlotsPanel({
   batchItems,
   activeProductId,
   isExtractingZip,
-  isAnalyzing,
-  aiSummary,
-  aiError,
   onSelectProduct,
   onRemoveProduct,
   onSelectSlot,
@@ -57,7 +48,6 @@ export function LeftSlotsPanel({
   onSwapToMain,
   onReorderSlots,
   onRemoveSlot,
-  onAnalyzeAll,
 }: LeftSlotsPanelProps) {
   const multiInputRef = useRef<HTMLInputElement | null>(null);
   const singleInputRef = useRef<HTMLInputElement | null>(null);
@@ -68,9 +58,6 @@ export function LeftSlotsPanel({
 
   const populatedCount = slots.filter((s) => Boolean(s.imageUrl)).length;
   const hasMultipleBatch = batchItems.length > 1;
-  const analyzingBatchCount = batchItems.filter(
-    (item) => item.status === "analyzing" || item.status === "queued"
-  ).length;
 
   const handleDropzoneDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -191,11 +178,6 @@ export function LeftSlotsPanel({
                   Antrean Batch ({batchItems.length} Produk)
                 </span>
               </div>
-              {analyzingBatchCount > 0 && (
-                <span className="text-[10px] font-medium text-[#B45309] whitespace-nowrap">
-                  AI memproses...
-                </span>
-              )}
             </div>
 
             <div
@@ -257,23 +239,11 @@ export function LeftSlotsPanel({
                       </div>
 
                       <div className="shrink-0">
-                        {item.status === "analyzing" || item.status === "queued" ? (
-                          <Loader2
-                            className="w-3.5 h-3.5 animate-spin text-[#FFA000]"
-                            strokeWidth={1.75}
-                            aria-label="Sedang mendeteksi"
-                          />
-                        ) : item.status === "done" ? (
+                        {item.status === "done" ? (
                           <CheckCircle2
                             className="w-3.5 h-3.5 text-[#16A34A]"
                             strokeWidth={1.75}
-                            aria-label="Terdeteksi"
-                          />
-                        ) : item.status === "error" ? (
-                          <AlertCircle
-                            className="w-3.5 h-3.5 text-[#DC2626]"
-                            strokeWidth={1.75}
-                            aria-label="Gagal deteksi"
+                            aria-label="Siap"
                           />
                         ) : null}
                       </div>
@@ -462,49 +432,6 @@ export function LeftSlotsPanel({
               </div>
             );
           })}
-        </div>
-
-        {/* AI Auto-Detect CTA */}
-        <div className="pt-1 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={onAnalyzeAll}
-            disabled={populatedCount === 0 || isAnalyzing}
-            className="studio-btn-primary w-full h-9 px-3.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFA000]"
-          >
-            {isAnalyzing ? (
-              <>
-                <Loader2 className="w-[15px] h-[15px] animate-spin" strokeWidth={1.75} aria-hidden="true" />
-                <span>Mendeteksi Jenis Plakat...</span>
-              </>
-            ) : (
-              <>
-                <Wand2 className="w-[15px] h-[15px]" strokeWidth={1.75} aria-hidden="true" />
-                <span>
-                  Luruskan &amp; Analisis AI ({populatedCount > 0 ? populatedCount : 3} Foto)
-                </span>
-              </>
-            )}
-          </button>
-
-          {/* AI Error Feedback */}
-          {aiError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[11px] text-[#991B1B] leading-relaxed"
-            >
-              {aiError}
-            </div>
-          )}
-
-          {!aiError && aiSummary && (
-            <div
-              data-testid="left-detected-plaque"
-              className="rounded-lg border border-[#EAECEF] bg-[#F9FAFB] px-3 py-2 text-[11px] text-[#4B5563] leading-relaxed"
-            >
-              {aiSummary}
-            </div>
-          )}
         </div>
       </div>
     </aside>

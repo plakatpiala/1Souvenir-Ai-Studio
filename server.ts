@@ -4,11 +4,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  analyzeProductSetWithGemini,
-  isValidImagePayload,
-  type CategoryItem,
-} from "./api/_analyzeCore";
-import {
   DEFAULT_WP_SYNC_ENDPOINT,
   fetchWordPressLastCodesServer,
 } from "./api/_wpSyncCore";
@@ -53,54 +48,6 @@ async function startServer() {
             ? err.message
             : "Konfigurasi endpoint WordPress tidak valid.",
       });
-    }
-  });
-
-  app.post("/api/analyze-set", async (req, res) => {
-    try {
-      const apiKey = process.env.GEMINI_API_KEY?.trim();
-      if (!apiKey) {
-        return res.status(503).json({
-          error:
-            "GEMINI_API_KEY belum terkonfigurasi di server. Periksa panel Settings > Secrets.",
-        });
-      }
-
-      const body = req.body as {
-        images?: unknown[];
-        categories?: CategoryItem[];
-      };
-
-      const images = Array.isArray(body.images)
-        ? body.images.filter(isValidImagePayload)
-        : [];
-
-      if (images.length === 0) {
-        return res.status(400).json({
-          error: "Unggah minimal 1 foto produk sebelum menjalankan analisis AI.",
-        });
-      }
-
-      const result = await analyzeProductSetWithGemini(
-        apiKey,
-        images,
-        body.categories
-      );
-
-      return res.json({ result });
-    } catch (error: unknown) {
-      const err = error as { status?: number; message?: string };
-      console.error("[/api/analyze-set] Error:", err);
-      const status = typeof err?.status === "number" && err.status >= 400 && err.status < 600 ? err.status : 500;
-      let message = "Gagal menganalisis foto dengan Gemini API.";
-      if (status === 429) {
-        message = "Kuota Gemini API sedang penuh (429). Tunggu sebentar lalu coba lagi.";
-      } else if (status === 401 || status === 403) {
-        message = "API key Gemini tidak valid atau belum memiliki akses. Periksa Settings > Secrets.";
-      } else if (err?.message) {
-        message = `Gagal menganalisis foto: ${err.message}`;
-      }
-      return res.status(status).json({ error: message });
     }
   });
 

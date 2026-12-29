@@ -12,12 +12,10 @@ import type {
   WordPressSyncState,
 } from "./types/studio";
 import {
-  computeAutoFrameFromBox,
   createDefaultAdjustments,
   createEmptySlots,
   DEFAULT_TEMPLATE_CONFIG,
   formatProductCode,
-  parseAndValidateAnalysisResponse,
   reorderSlots,
   swapSlotToMain,
 } from "./utils/studioLogic";
@@ -33,7 +31,7 @@ import {
   fetchWordPressLastCodesFromServer,
   mergeWordPressCodesIntoCategories,
 } from "./utils/wordpressSync";
-import { imageUrlToAnalysisPayload, loadImageElement } from "./utils/canvasComposer";
+import { loadImageElement } from "./utils/canvasComposer";
 import {
   downloadAllBatchZip,
   downloadProductZip,
@@ -145,7 +143,6 @@ export default function App() {
     wpSyncStateRef.current = wpSyncState;
   }, [wpSyncState]);
 
-  const analysisRunIdRef = useRef(0);
   const batchIdCounterRef = useRef(2);
 
   const showToast = useCallback((msg: string) => {
@@ -165,9 +162,6 @@ export default function App() {
 
   const slots = activeProduct.slots;
   const meta = activeProduct.meta;
-  const isAnalyzing =
-    activeProduct.status === "analyzing" || activeProduct.status === "queued";
-  const aiError = activeProduct.error;
 
   const populatedCount = useMemo(
     () => slots.filter((s) => Boolean(s.imageUrl)).length,
@@ -282,185 +276,6 @@ export default function App() {
     void syncFromWordPress({ updateProductSequences: true });
   }, [syncFromWordPress]);
 
-  const analyzeBatchTargets = useCallback(
-    async (
-      targets: Array<{ id: string; slots: PhotoSlot[] }>,
-      runId: number
-    ) => {
-      let completedCount = 0;
-
-      for (const target of targets) {
-        if (analysisRunIdRef.current !== runId) return;
-
-        const populated = target.slots.filter((s) => Boolean(s.imageUrl));
-        if (populated.length === 0) continue;
-
-        updateProductById(target.id, (item) => ({
-          ...item,
-          status: "analyzing",
-          error: null,
-        }));
-
-        try {
-          const imagePayloads = await Promise.all(
-            populated.map(async (slot) => {
-              const payload = await imageUrlToAnalysisPayload(slot.imageUrl!);
-              return {
-                slotIndex: slot.index,
-                data: payload.data,
-                mimeType: payload.mimeType,
-              };
-            })
-          );
-
-          if (analysisRunIdRef.current !== runId) return;
-
-          const currentCats = categoriesRef.current;
-          const response = await fetch("/api/analyze-set", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              images: imagePayloads,
-              categories: currentCats.map((c) => ({ code: c.code, name: c.name })),
-            }),
-          });
-
-          const json = (await response.json()) as { result?: unknown; error?: string };
-          if (!response.ok || !json.result) {
-            throw new Error(
-              json.error || `Gagal memproses analisis AI (HTTP ${response.status}).`
-            );
-          }
-
-          // Refresh latest SKU numbers from WordPress silently via server proxy
-          let freshWpCodes = wpSyncStateRef.current.codes;
-          const freshWp = await syncFromWordPress({
-            updateProductSequences: false,
-          });
-          if (freshWp) {
-            freshWpCodes = freshWp.codes;
-          }
-
-          if (analysisRunIdRef.current !== runId) return;
-
-          const latestCats = categoriesRef.current;
-          const catNameMap = Object.fromEntries(latestCats.map((c) => [c.code, c.name]));
-          const parsed = parseAndValidateAnalysisResponse(
-            json.result,
-            latestCats.map((c) => c.code),
-            catNameMap
-          );
-
-          const matchedCat = latestCats.find((c) => c.code === parsed.categoryCode);
-          const wpEntry = freshWpCodes[parsed.categoryCode.toUpperCase()];
-          const nextSequence = wpEntry
-            ? wpEntry.next
-            : matchedCat
-            ? matchedCat.lastNumber + 1
-            : 1;
-
-          const updatedCats = latestCats.map((cat) =>
-            cat.code === parsed.categoryCode
-              ? { ...cat, lastNumber: nextSequence }
-              : cat
-          );
-          categoriesRef.current = updatedCats;
-          setCategories(updatedCats);
-          saveCategories(updatedCats);
-
-          updateProductById(target.id, (item) => ({
-            ...item,
-            status: "done",
-            error: null,
-            meta: {
-              categoryCode: parsed.categoryCode,
-              sequenceNumber: nextSequence,
-              seoSlug: parsed.seoSlug,
-              detectedSummary: parsed.detectedSummary,
-              detectedPlaqueType: parsed.detectedPlaqueType,
-            },
-            slots: item.slots.map((slot) => {
-              if (!slot.imageUrl) return slot;
-              if (slot.index === 0) {
-                const frame = computeAutoFrameFromBox(
-                  parsed.mainBoundingBox,
-                  slot.naturalWidth,
-                  slot.naturalHeight,
-                  true
-                );
-                return {
-                  ...slot,
-                  detectedBox: parsed.mainBoundingBox,
-                  adjustments: {
-                    ...slot.adjustments,
-                    rotation: parsed.mainRotationAngle,
-                    scale: frame.scale,
-                    offsetX: frame.offsetX,
-                    offsetY: frame.offsetY,
-                  },
-                };
-              }
-
-              const galleryEntry = parsed.galleryBoundingBoxes.find(
-                (g) => g.slotIndex === slot.index
-              );
-              if (galleryEntry) {
-                const frame = computeAutoFrameFromBox(
-                  galleryEntry.box,
-                  slot.naturalWidth,
-                  slot.naturalHeight,
-                  false
-                );
-                return {
-                  ...slot,
-                  detectedBox: galleryEntry.box,
-                  adjustments: {
-                    ...slot.adjustments,
-                    rotation: galleryEntry.rotationAngle,
-                    scale: 1,
-                    offsetX: frame.offsetX,
-                    offsetY: frame.offsetY,
-                  },
-                };
-              }
-              return slot;
-            }),
-          }));
-
-          completedCount += 1;
-
-          if (targets.length === 1) {
-            setShowBefore(false);
-            showToast(
-              `Terdeteksi ${parsed.detectedPlaqueType} (${formatProductCode(
-                parsed.categoryCode,
-                nextSequence
-              )}).`
-            );
-          }
-        } catch (err: unknown) {
-          if (analysisRunIdRef.current !== runId) return;
-          const msg =
-            err instanceof Error
-              ? err.message
-              : "Terjadi kesalahan saat menganalisis foto.";
-          updateProductById(target.id, (item) => ({
-            ...item,
-            status: "error",
-            error: msg,
-          }));
-        }
-      }
-
-      if (targets.length > 1 && completedCount > 0 && analysisRunIdRef.current === runId) {
-        showToast(
-          `Deteksi AI selesai untuk ${completedCount}/${targets.length} produk dalam batch.`
-        );
-      }
-    },
-    [showToast, syncFromWordPress, updateProductById]
-  );
-
   const handleUploadFiles = useCallback(
     async (fileList: FileList | File[], targetSlot?: SlotIndex) => {
       const files = Array.from(fileList);
@@ -565,9 +380,6 @@ export default function App() {
           );
           return;
         }
-
-        // Cancel any previous in-flight manual AI request
-        analysisRunIdRef.current += 1;
 
         const workingCats = categoriesRef.current.map((c) => ({ ...c }));
         const allocateSequence = (categoryCode: string): number => {
@@ -687,7 +499,6 @@ export default function App() {
   );
 
   const handleNewProduct = useCallback(() => {
-    analysisRunIdRef.current += 1;
     const nextId = `prod-${batchIdCounterRef.current++}`;
     const currentCats = categoriesRef.current;
     const matched = currentCats.find((c) => c.code === activeProduct.meta.categoryCode);
@@ -889,16 +700,6 @@ export default function App() {
     }));
   }, [activeSlotIndex, updateActiveProduct]);
 
-  const handleAnalyzeActive = useCallback(() => {
-    const populated = activeProduct.slots.filter((s) => Boolean(s.imageUrl));
-    if (populated.length === 0) return;
-    const runId = ++analysisRunIdRef.current;
-    void analyzeBatchTargets(
-      [{ id: activeProduct.id, slots: activeProduct.slots }],
-      runId
-    );
-  }, [activeProduct.id, activeProduct.slots, analyzeBatchTargets]);
-
   const handleDownloadCurrent = useCallback(async () => {
     const active = slots[activeSlotIndex];
     if (!active.imageUrl) return;
@@ -1071,9 +872,6 @@ export default function App() {
             batchItems={batchItems}
             activeProductId={activeProduct.id}
             isExtractingZip={isExtractingZip}
-            isAnalyzing={isAnalyzing}
-            aiSummary={meta.detectedSummary}
-            aiError={aiError}
             onSelectProduct={handleSelectProduct}
             onRemoveProduct={handleRemoveProduct}
             onSelectSlot={(idx) => {
@@ -1084,7 +882,6 @@ export default function App() {
             onSwapToMain={handleSwapToMain}
             onReorderSlots={handleReorderSlots}
             onRemoveSlot={handleRemoveSlot}
-            onAnalyzeAll={handleAnalyzeActive}
           />
         </div>
 
@@ -1102,7 +899,6 @@ export default function App() {
             assets={brandAssets}
             showBefore={showBefore}
             showGrid={showGrid}
-            isAnalyzing={isAnalyzing}
             isDownloadingSingle={isDownloadingSingle}
             onSelectSlot={setActiveSlotIndex}
             onToggleBefore={() => setShowBefore((v) => !v)}

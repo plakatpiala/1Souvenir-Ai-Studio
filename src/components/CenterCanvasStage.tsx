@@ -34,7 +34,6 @@ interface CenterCanvasStageProps {
   assets: BrandAssets;
   showBefore: boolean;
   showGrid: boolean;
-  isAnalyzing: boolean;
   isDownloadingSingle: boolean;
   onSelectSlot: (index: SlotIndex) => void;
   onToggleBefore: () => void;
@@ -147,7 +146,6 @@ export function CenterCanvasStage({
   assets,
   showBefore,
   showGrid,
-  isAnalyzing,
   isDownloadingSingle,
   onSelectSlot,
   onToggleBefore,
@@ -349,18 +347,6 @@ export function CenterCanvasStage({
           data-testid="canvas-metadata-line"
           className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#6B7280] tabular-nums"
         >
-          {isAnalyzing && (
-            <>
-              <span
-                data-testid="canvas-detecting-status"
-                className="inline-flex items-center gap-1.5 font-sans font-medium text-[#374151] whitespace-nowrap"
-              >
-                <Loader2 className="w-3 h-3 animate-spin text-[#6B7280]" strokeWidth={1.75} aria-hidden="true" />
-                Menganalisis...
-              </span>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
           <span className="font-medium whitespace-nowrap">{productCode}</span>
           <span aria-hidden="true">·</span>
           <span className="whitespace-nowrap">1000 × 1250 px</span>

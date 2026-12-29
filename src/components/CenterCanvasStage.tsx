@@ -5,7 +5,6 @@ import {
   Grid3X3,
   Loader2,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import type {
   BrandAssets,
@@ -20,7 +19,12 @@ import {
   resolveColorLogoUrl,
   resolveWatermarkLogoUrl,
 } from "../utils/canvasComposer";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, clamp } from "../utils/studioLogic";
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  clamp,
+  formatProductCode,
+} from "../utils/studioLogic";
 
 interface CenterCanvasStageProps {
   slots: PhotoSlot[];
@@ -106,13 +110,13 @@ function MiniThumbCanvas({
       onClick={onSelect}
       aria-label={`Pilih preview ${THUMB_LABELS[slot.index]}`}
       aria-pressed={isActive}
-      className={`group flex flex-col items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FFA000] rounded-lg`}
+      className="group flex flex-col items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFA000] rounded-lg"
     >
       <div
-        className={`w-[60px] h-[75px] rounded-lg overflow-hidden border-2 transition-all bg-[#FFFFFF] ${
+        className={`w-[56px] aspect-[4/5] rounded-md overflow-hidden transition-all bg-[#FFFFFF] ${
           isActive
-            ? "border-[#FFA000] shadow-xs"
-            : "border-[#E5E7EB] opacity-75 group-hover:opacity-100 group-hover:border-[#9CA3AF]"
+            ? "ring-2 ring-[#FFA000] ring-offset-2 ring-offset-[#F5F6F8] shadow-xs"
+            : "border border-[#E5E7EB] opacity-80 group-hover:opacity-100 group-hover:border-[#9CA3AF]"
         }`}
       >
         <canvas
@@ -123,8 +127,10 @@ function MiniThumbCanvas({
         />
       </div>
       <span
-        className={`text-[11px] font-medium whitespace-nowrap ${
-          isActive ? "text-[#111827] font-semibold" : "text-[#6B7280]"
+        className={`text-[11px] whitespace-nowrap transition-colors ${
+          isActive
+            ? "text-[#111827] font-bold"
+            : "text-[#6B7280] font-medium group-hover:text-[#374151]"
         }`}
       >
         {THUMB_LABELS[slot.index]}
@@ -153,6 +159,7 @@ export function CenterCanvasStage({
 }: CenterCanvasStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeSlot = slots[activeSlotIndex];
+  const productCode = formatProductCode(meta.categoryCode, meta.sequenceNumber);
 
   const [isDragging, setIsDragging] = useState(false);
   const dragOriginRef = useRef<{
@@ -239,21 +246,22 @@ export function CenterCanvasStage({
   };
 
   return (
-    <main className="flex-1 min-w-0 bg-[#F4F5F7] flex flex-col items-center justify-between px-4 py-4 overflow-y-auto">
-      {/* Floating Canvas Toolbar */}
-      <div className="w-full max-w-[540px] flex items-center justify-between gap-1.5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl px-2 py-1.5 shadow-xs">
-        <div className="flex items-center gap-1 min-w-0">
+    <main className="studio-dot-grid flex-1 min-w-0 flex flex-col items-center justify-between px-4 py-4 overflow-y-auto">
+      {/* Sleek 36px Floating Pill Canvas Toolbar */}
+      <div className="h-9 inline-flex items-center gap-1 bg-[#FFFFFF]/95 backdrop-blur-xs border border-[#E5E7EB] rounded-full px-1.5 shadow-[0_1px_3px_rgba(17,24,39,0.06)] max-w-full">
+        {/* View Toggles Group */}
+        <div className="flex items-center gap-0.5 min-w-0">
           <button
             type="button"
             onClick={onToggleBefore}
             aria-pressed={showBefore}
-            className={`inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-medium rounded-full transition-colors cursor-pointer whitespace-nowrap ${
               showBefore
                 ? "bg-[#111827] text-[#FFFFFF]"
                 : "text-[#374151] hover:bg-[#F3F4F6] hover:text-[#111827]"
             }`}
           >
-            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="hidden sm:inline">
               {showBefore ? "Asli (Sebelum)" : "Sebelum / Sesudah"}
             </span>
@@ -264,49 +272,56 @@ export function CenterCanvasStage({
             type="button"
             onClick={onToggleGrid}
             aria-pressed={showGrid}
-            className={`inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-medium rounded-full transition-colors cursor-pointer whitespace-nowrap ${
               showGrid
-                ? "bg-[#FEF3C7] text-[#92400E]"
+                ? "bg-[#111827] text-[#FFFFFF]"
                 : "text-[#374151] hover:bg-[#F3F4F6] hover:text-[#111827]"
             }`}
           >
-            <Grid3X3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Grid</span>
-            <span className="hidden sm:inline">Bantu</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onResetActivePosition}
-            disabled={!activeSlot.imageUrl}
-            title="Kembalikan posisi & rotasi ke tengah"
-            aria-label="Reset posisi foto"
-            className="inline-flex items-center gap-1 h-8 px-2 text-xs font-medium text-[#4B5563] hover:text-[#111827] hover:bg-[#F3F4F6] disabled:opacity-40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Reset</span>
+            <Grid3X3 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              Grid<span className="hidden sm:inline"> Bantu</span>
+            </span>
           </button>
         </div>
 
+        <span className="w-px h-4 bg-[#E5E7EB] mx-0.5 shrink-0" aria-hidden="true" />
+
+        {/* Reset Action */}
+        <button
+          type="button"
+          onClick={onResetActivePosition}
+          disabled={!activeSlot.imageUrl}
+          title="Kembalikan posisi & rotasi ke tengah"
+          aria-label="Reset posisi foto"
+          className="inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-medium text-[#4B5563] hover:text-[#111827] hover:bg-[#F3F4F6] disabled:bg-transparent disabled:text-[#9CA3AF] disabled:hover:bg-transparent disabled:cursor-not-allowed rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <RotateCcw className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden sm:inline">Reset</span>
+        </button>
+
+        <span className="w-px h-4 bg-[#E5E7EB] mx-0.5 shrink-0" aria-hidden="true" />
+
+        {/* Single Download Action */}
         <button
           type="button"
           onClick={onDownloadCurrent}
           disabled={!activeSlot.imageUrl || isDownloadingSingle}
-          className="inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 text-xs font-semibold text-[#111827] bg-[#F9FAFB] border border-[#E5E7EB] hover:border-[#D1D5DB] hover:bg-[#F3F4F6] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="studio-btn-secondary inline-flex items-center gap-1.5 h-7 px-3 text-xs font-semibold rounded-full cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#FFA000]"
         >
           {isDownloadingSingle ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
           )}
           <span className="hidden sm:inline">Download Foto Ini</span>
           <span className="sm:hidden">Unduh</span>
         </button>
       </div>
 
-      {/* Live 4:5 Studio Canvas Frame */}
+      {/* Live 4:5 Studio Artboard Canvas */}
       <div className="my-3.5 flex flex-col items-center justify-center w-full">
-        <div className="relative w-full max-w-[440px] aspect-[4/5] rounded-xl overflow-hidden bg-[#FFFFFF] border border-[#E5E7EB] shadow-sm">
+        <div className="studio-artboard-frame relative w-full max-w-[440px] aspect-[4/5] rounded-xl overflow-hidden bg-[#FFFFFF]">
           <canvas
             ref={canvasRef}
             data-testid="studio-main-canvas"
@@ -329,37 +344,34 @@ export function CenterCanvasStage({
           />
         </div>
 
-        {/* Quiet Metadata Line */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-[#6B7280]">
-          {isAnalyzing ? (
-            <span
-              data-testid="canvas-detecting-status"
-              className="inline-flex items-center gap-1.5 font-semibold text-[#92400E] whitespace-nowrap"
-            >
-              <Loader2 className="w-3 h-3 animate-spin text-[#FFA000]" aria-hidden="true" />
-              Menganalisis...
-            </span>
-          ) : meta.detectedPlaqueType ? (
-            <span
-              data-testid="canvas-detected-plaque"
-              className="inline-flex items-center gap-1 font-semibold text-[#92400E] whitespace-nowrap"
-            >
-              <Sparkles className="w-3 h-3 text-[#FFA000]" aria-hidden="true" />
-              {meta.detectedPlaqueType} ({meta.categoryCode})
-            </span>
-          ) : (
-            <span className="font-semibold text-[#374151] whitespace-nowrap">
-              {activeSlotIndex === 0 ? "Foto Utama" : `Galeri ${activeSlotIndex + 1}`}
-            </span>
+        {/* Minimalist Neutral Monospace Metadata */}
+        <div
+          data-testid="canvas-metadata-line"
+          className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-[11px] text-[#6B7280] tabular-nums"
+        >
+          {isAnalyzing && (
+            <>
+              <span
+                data-testid="canvas-detecting-status"
+                className="inline-flex items-center gap-1.5 font-sans font-medium text-[#374151] whitespace-nowrap"
+              >
+                <Loader2 className="w-3 h-3 animate-spin text-[#6B7280]" strokeWidth={1.75} aria-hidden="true" />
+                Menganalisis...
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
           )}
+          <span className="font-medium whitespace-nowrap">{productCode}</span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums whitespace-nowrap">1000 × 1250 px</span>
+          <span className="whitespace-nowrap">1000 × 1250 px</span>
+          <span aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">4:5</span>
         </div>
       </div>
 
-      {/* WooCommerce-Style 3-Thumbnail Gallery Switcher */}
+      {/* 3-Thumbnail Gallery Switcher */}
       <div
-        className="flex items-start justify-center gap-3 pb-1"
+        className="flex items-start justify-center gap-3.5 pb-1"
         aria-label="Switcher Galeri 3 Foto Produk"
       >
         {slots.map((slot) => (

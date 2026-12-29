@@ -174,11 +174,6 @@ export default function App() {
     [slots]
   );
 
-  const allAutoBrighten = useMemo(
-    () => slots.every((s) => s.adjustments.autoBrighten),
-    [slots]
-  );
-
   const productCode = formatProductCode(meta.categoryCode, meta.sequenceNumber);
 
   const updateProductById = useCallback(
@@ -894,22 +889,6 @@ export default function App() {
     }));
   }, [activeSlotIndex, updateActiveProduct]);
 
-  const handleToggleAllAutoBrighten = useCallback(
-    (enabled: boolean) => {
-      updateActiveProduct((item) => ({
-        ...item,
-        slots: item.slots.map((slot) => ({
-          ...slot,
-          adjustments: {
-            ...slot.adjustments,
-            autoBrighten: enabled,
-          },
-        })),
-      }));
-    },
-    [updateActiveProduct]
-  );
-
   const handleAnalyzeActive = useCallback(() => {
     const populated = activeProduct.slots.filter((s) => Boolean(s.imageUrl));
     if (populated.length === 0) return;
@@ -1032,7 +1011,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-[#F4F5F7] text-[#111827] lg:overflow-hidden">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-[#F5F6F8] text-[#111827] lg:overflow-hidden">
       {/* 56px Top Header */}
       <TopHeader
         productCode={productCode}
@@ -1049,7 +1028,7 @@ export default function App() {
       {/* Mobile / Tablet Panel Switcher (hidden on desktop >= 1024px) */}
       <nav
         aria-label="Navigasi Panel Studio"
-        className="lg:hidden bg-[#FFFFFF] border-b border-[#E5E7EB] px-3 py-1.5 grid grid-cols-3 gap-1 shrink-0"
+        className="lg:hidden bg-[#FFFFFF] border-b border-[#EAECEF] px-3 py-1.5 grid grid-cols-3 gap-1 shrink-0"
       >
         {(
           [
@@ -1067,11 +1046,11 @@ export default function App() {
               onClick={() => setMobileTab(tab.id)}
               className={`h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? "bg-[#FEF3C7] text-[#92400E]"
+                  ? "bg-[#FFF7E6] text-[#B45309]"
                   : "text-[#6B7280] hover:bg-[#F3F4F6]"
               }`}
             >
-              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <Icon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>{tab.label}</span>
             </button>
           );
@@ -1095,7 +1074,6 @@ export default function App() {
             isAnalyzing={isAnalyzing}
             aiSummary={meta.detectedSummary}
             aiError={aiError}
-            allAutoBrighten={allAutoBrighten}
             onSelectProduct={handleSelectProduct}
             onRemoveProduct={handleRemoveProduct}
             onSelectSlot={(idx) => {
@@ -1107,7 +1085,6 @@ export default function App() {
             onReorderSlots={handleReorderSlots}
             onRemoveSlot={handleRemoveSlot}
             onAnalyzeAll={handleAnalyzeActive}
-            onToggleAllAutoBrighten={handleToggleAllAutoBrighten}
           />
         </div>
 
@@ -1176,7 +1153,7 @@ export default function App() {
           aria-live="polite"
           className="fixed bottom-4 right-4 z-40 max-w-sm bg-[#111827] text-[#FFFFFF] text-xs font-medium px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2"
         >
-          <CheckCircle2 className="w-4 h-4 text-[#FFA000] shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="w-4 h-4 text-[#FFA000] shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span>{toastMessage}</span>
         </div>
       )}

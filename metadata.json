@@ -1,0 +1,6 @@
+{
+  "name": "1SOUVENIR AI Studio",
+  "description": "Studio pengolahan foto katalog produk souvenir otomatis (1 Foto Utama + 2 Foto Galeri) siap upload ke WooCommerce dan WordPress.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

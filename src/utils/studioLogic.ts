@@ -45,7 +45,7 @@ export function createDefaultAdjustments(_slotIndex: SlotIndex): SlotAdjustments
     brightness: 100,
     contrast: 100,
     shadowIntensity: 0,
-    autoBrighten: true,
+    autoBrighten: false,
   };
 }
 

@@ -41,6 +41,7 @@ test("buildExportFilename generates consistent SEO filenames for slots 1-3", () 
 
 test("swapSlotToMain promotes gallery slot to Slot 0 and demotes old main to gallery", () => {
   const slots = createEmptySlots();
+  assert.equal(slots.every((s) => s.adjustments.autoBrighten === false), true);
   slots[0].imageUrl = "main.jpg";
   slots[0].fileName = "main.jpg";
   slots[0].adjustments.rotation = 6;

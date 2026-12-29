@@ -34,6 +34,7 @@ import {
 } from "./utils/storage";
 import {
   fetchWordPressLastCodes,
+  fetchWordPressLastCodesFromServer,
   mergeWordPressCodesIntoCategories,
 } from "./utils/wordpressSync";
 import { imageUrlToAnalysisPayload, loadImageElement } from "./utils/canvasComposer";
@@ -255,24 +256,7 @@ export default function App() {
       const targetConfig = configOverride ?? wpConfigRef.current;
       const endpoint = targetConfig.endpointUrl.trim();
       const apiKey = targetConfig.apiKey.trim();
-
-      if (!endpoint || !apiKey) {
-        setWpSyncState({
-          status: "local",
-          updatedAt: null,
-          codes: {},
-          errorMessage: null,
-        });
-        if (!options?.silent) {
-          setWpSyncState({
-            status: "error",
-            updatedAt: null,
-            codes: {},
-            errorMessage: "Isi URL Endpoint WordPress dan Secret API Key terlebih dahulu.",
-          });
-        }
-        return null;
-      }
+      const hasDirectBrowserCreds = Boolean(endpoint && apiKey);
 
       setWpSyncState((prev) => ({
         ...prev,
@@ -281,7 +265,33 @@ export default function App() {
       }));
 
       try {
-        const res = await fetchWordPressLastCodes({ endpointUrl: endpoint, apiKey });
+        let res;
+        if (hasDirectBrowserCreds) {
+          res = await fetchWordPressLastCodes({ endpointUrl: endpoint, apiKey });
+        } else {
+          const proxyRes = await fetchWordPressLastCodesFromServer();
+          if (!proxyRes.data) {
+            setWpSyncState({
+              status: options?.silent || !proxyRes.configured ? "local" : "error",
+              updatedAt: null,
+              codes: {},
+              errorMessage: options?.silent
+                ? null
+                : proxyRes.error ||
+                  "Isi WP_SYNC_API_KEY di Settings → Secrets atau masukkan API Key secara manual.",
+            });
+            if (!options?.silent && proxyRes.error) {
+              setWpSyncState((prev) => ({
+                ...prev,
+                status: "error",
+                errorMessage: proxyRes.error ?? prev.errorMessage,
+              }));
+            }
+            return null;
+          }
+          res = proxyRes.data;
+        }
+
         const mergedCats = mergeWordPressCodesIntoCategories(
           categoriesRef.current,
           res.codes
@@ -345,12 +355,9 @@ export default function App() {
     [showToast]
   );
 
-  // Auto-sync on first load if WP endpoint and API key are already saved in localStorage
+  // Auto-sync silently on first load (via server proxy /api/wp-last-codes or saved backstage config)
   useEffect(() => {
-    const saved = wpConfigRef.current;
-    if (saved.endpointUrl.trim() && saved.apiKey.trim()) {
-      void syncFromWordPress(saved, { silent: true, updateProductSequences: true });
-    }
+    void syncFromWordPress(undefined, { silent: true, updateProductSequences: true });
   }, [syncFromWordPress]);
 
   const analyzeBatchTargets = useCallback(
@@ -403,17 +410,14 @@ export default function App() {
             );
           }
 
-          // Refresh latest SKU numbers from WordPress silently if configured
-          const activeWpCfg = wpConfigRef.current;
+          // Refresh latest SKU numbers from WordPress silently (server proxy or backstage config)
           let freshWpCodes = wpSyncStateRef.current.codes;
-          if (activeWpCfg.endpointUrl.trim() && activeWpCfg.apiKey.trim()) {
-            const freshWp = await syncFromWordPress(activeWpCfg, {
-              silent: true,
-              updateProductSequences: false,
-            });
-            if (freshWp) {
-              freshWpCodes = freshWp.codes;
-            }
+          const freshWp = await syncFromWordPress(undefined, {
+            silent: true,
+            updateProductSequences: false,
+          });
+          if (freshWp) {
+            freshWpCodes = freshWp.codes;
           }
 
           if (analysisRunIdRef.current !== runId) return;

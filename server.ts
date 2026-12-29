@@ -8,6 +8,10 @@ import {
   isValidImagePayload,
   type CategoryItem,
 } from "./api/_analyzeCore";
+import {
+  DEFAULT_WP_SYNC_ENDPOINT,
+  fetchWordPressLastCodesServer,
+} from "./api/_wpSyncCore";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,7 +24,36 @@ async function startServer() {
   app.use(express.json({ limit: "25mb" }));
 
   app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok", hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()) });
+    res.json({
+      status: "ok",
+      hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      hasWpSyncKey: Boolean(process.env.WP_SYNC_API_KEY?.trim()),
+    });
+  });
+
+  app.get("/api/wp-last-codes", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    const apiKey = process.env.WP_SYNC_API_KEY?.trim();
+    if (!apiKey) {
+      return res.status(503).json({
+        configured: false,
+        error:
+          "WP_SYNC_API_KEY belum terkonfigurasi di server. Tambahkan di Settings > Secrets.",
+      });
+    }
+    const endpointUrl =
+      process.env.WP_SYNC_ENDPOINT_URL?.trim() || DEFAULT_WP_SYNC_ENDPOINT;
+    try {
+      const result = await fetchWordPressLastCodesServer(endpointUrl, apiKey);
+      return res.status(result.status).json(result.body);
+    } catch (err: unknown) {
+      return res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : "Konfigurasi endpoint WordPress tidak valid.",
+      });
+    }
   });
 
   app.post("/api/analyze-set", async (req, res) => {

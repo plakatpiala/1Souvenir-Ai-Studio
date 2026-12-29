@@ -10,7 +10,10 @@ import {
   X,
 } from "lucide-react";
 import type { WordPressSyncConfig, WordPressSyncState } from "../types/studio";
-import { downloadWordPressPluginZip } from "../utils/wordpressSync";
+import {
+  DEFAULT_WP_ENDPOINT_URL,
+  downloadWordPressPluginZip,
+} from "../utils/wordpressSync";
 
 interface WordPressBackstageModalProps {
   isOpen: boolean;
@@ -29,7 +32,10 @@ export function WordPressBackstageModal({
   onSaveWpConfig,
   onTestAndSyncWp,
 }: WordPressBackstageModalProps) {
-  const [draftWpConfig, setDraftWpConfig] = useState<WordPressSyncConfig>(wpConfig);
+  const [draftWpConfig, setDraftWpConfig] = useState<WordPressSyncConfig>(() => ({
+    endpointUrl: wpConfig.endpointUrl.trim() || DEFAULT_WP_ENDPOINT_URL,
+    apiKey: wpConfig.apiKey,
+  }));
   const [showApiKey, setShowApiKey] = useState(false);
   const [isDownloadingPlugin, setIsDownloadingPlugin] = useState(false);
 

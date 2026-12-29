@@ -9,6 +9,9 @@ import type {
 export const DEFAULT_WP_ALLOWED_ORIGIN =
   "https://1-souvenir-ai-studio-w69z.vercel.app";
 
+export const DEFAULT_WP_ENDPOINT_URL =
+  "https://plakatpiala.com/wp-json/souvenir-ai/v1/last-codes";
+
 export const WP_PLUGIN_FOLDER = "souvenir-ai-connector";
 export const WP_PLUGIN_FILENAME = "souvenir-ai-connector.php";
 export const WP_PLUGIN_ZIP_PATH = `${WP_PLUGIN_FOLDER}/${WP_PLUGIN_FILENAME}`;
@@ -662,4 +665,64 @@ export async function fetchWordPressLastCodes(
   }
 
   return parseWordPressSyncResponse(body);
+}
+
+/**
+ * Fetches latest SKU numbers through the server-side proxy (/api/wp-last-codes),
+ * where WP_SYNC_API_KEY is stored securely in server environment variables.
+ */
+export async function fetchWordPressLastCodesFromServer(): Promise<{
+  configured: boolean;
+  data: WordPressSyncResponse | null;
+  error?: string;
+}> {
+  let response: Response;
+  try {
+    response = await fetch("/api/wp-last-codes", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+  } catch {
+    return {
+      configured: false,
+      data: null,
+      error: "Gagal menghubungi rute server /api/wp-last-codes.",
+    };
+  }
+
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  if (response.status === 503) {
+    return {
+      configured: false,
+      data: null,
+      error:
+        "Tambahkan WP_SYNC_API_KEY di Settings → Secrets (atau isi API Key di kolom atas).",
+    };
+  }
+
+  if (!response.ok) {
+    const serverErr =
+      body &&
+      typeof body === "object" &&
+      typeof (body as Record<string, unknown>).error === "string"
+        ? String((body as Record<string, unknown>).error)
+        : `Server merespons HTTP ${response.status}.`;
+    return {
+      configured: true,
+      data: null,
+      error: serverErr,
+    };
+  }
+
+  return {
+    configured: true,
+    data: parseWordPressSyncResponse(body),
+  };
 }

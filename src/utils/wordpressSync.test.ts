@@ -95,3 +95,19 @@ test("mergeWordPressCodesIntoCategories updates matching category counters to ne
   assert.equal(pa?.lastNumber, 410);
   assert.equal(pkr?.lastNumber, DEFAULT_CATEGORIES.find((c) => c.code === "PKR")?.lastNumber);
 });
+
+test("validateSafeWpEndpointUrl allows public https endpoints and blocks private/loopback hosts", async () => {
+  const { validateSafeWpEndpointUrl, DEFAULT_WP_SYNC_ENDPOINT } = await import(
+    "../../api/_wpSyncCore"
+  );
+  const valid = validateSafeWpEndpointUrl(DEFAULT_WP_SYNC_ENDPOINT);
+  assert.equal(valid.hostname, "plakatpiala.com");
+
+  assert.throws(() => validateSafeWpEndpointUrl("http://127.0.0.1/wp-json"));
+  assert.throws(() => validateSafeWpEndpointUrl("http://localhost:8080/wp-json"));
+  assert.throws(() => validateSafeWpEndpointUrl("http://169.254.169.254/latest/meta-data"));
+  assert.throws(() => validateSafeWpEndpointUrl("http://10.0.0.5/wp-json"));
+  assert.throws(() => validateSafeWpEndpointUrl("http://192.168.1.1/wp-json"));
+  assert.throws(() => validateSafeWpEndpointUrl("file:///etc/passwd"));
+});
+

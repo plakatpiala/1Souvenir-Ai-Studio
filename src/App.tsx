@@ -66,7 +66,7 @@ export default function App() {
     return {
       categoryCode: first.code,
       sequenceNumber: first.lastNumber + 1,
-      seoSlug: SAMPLE_SEO_SLUG,
+      seoSlug: "",
       detectedSummary: "",
     };
   });
@@ -138,11 +138,6 @@ export default function App() {
       detectedSummary: "",
     }));
   }, []);
-
-  // Load crisp sample set on first boot so the user immediately sees both templates live
-  useEffect(() => {
-    void loadSampleProductSet();
-  }, [loadSampleProductSet]);
 
   const populatedCount = useMemo(
     () => slots.filter((s) => Boolean(s.imageUrl)).length,

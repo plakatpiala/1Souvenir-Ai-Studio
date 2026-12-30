@@ -20,14 +20,15 @@ import {
   swapSlotToMain,
 } from "./utils/studioLogic";
 import {
-  loadBrandAssets,
-  loadCategories,
+  loadBrandAssetsForCompany,
+  loadCategoriesForCompany,
   loadExportFormat,
-  saveBrandAssets,
-  saveCategories,
+  saveBrandAssetsForCompany,
+  saveCategoriesForCompany,
   saveExportFormat,
 } from "./utils/storage";
 import {
+  fetchSouvenirMiniaturLastCodesFromServer,
   fetchWordPressLastCodesFromServer,
   mergeWordPressCodesIntoCategories,
 } from "./utils/wordpressSync";
@@ -43,7 +44,12 @@ import {
   type ExtractedImageItem,
 } from "./utils/zipImport";
 import { detectProductFromFilenames } from "./utils/filenameDetector";
-import { getCompanyById, type CompanyId } from "./utils/companies";
+import {
+  getCompanyById,
+  isActiveCompanyId,
+  type ActiveCompanyId,
+  type CompanyId,
+} from "./utils/companies";
 import { TopHeader } from "./components/TopHeader";
 import { CompanyHomeHub } from "./components/CompanyHomeHub";
 import { LeftSlotsPanel } from "./components/LeftSlotsPanel";
@@ -55,10 +61,33 @@ import { BrandAssetsModal } from "./components/BrandAssetsModal";
 type MobileTab = "slots" | "canvas" | "inspector";
 type AppViewMode = "home" | "studio";
 
+interface CompanyWorkspace {
+  categories: CategoryConfig[];
+  brandAssets: BrandAssets;
+  batchItems: ProductBatchItem[];
+  activeProductId: string;
+  activeSlotIndex: SlotIndex;
+}
+
 function getInitialViewMode(): AppViewMode {
   if (typeof window === "undefined") return "home";
   const params = new URLSearchParams(window.location.search);
   return params.get("autostart") === "1" ? "studio" : "home";
+}
+
+function getInitialCompanyId(): CompanyId {
+  if (typeof window === "undefined") return "1souvenir";
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get("company");
+  if (
+    raw === "1souvenir" ||
+    raw === "souvenirminiatur" ||
+    raw === "troppion" ||
+    raw === "plakatzone"
+  ) {
+    return raw;
+  }
+  return "1souvenir";
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -113,27 +142,37 @@ function buildSlotsFromExtracted(items: ExtractedImageItem[]): PhotoSlot[] {
   return slots;
 }
 
-export default function App() {
-  const [categories, setCategories] = useState<CategoryConfig[]>(() => loadCategories());
-  const categoriesRef = useRef<CategoryConfig[]>(categories);
-  useEffect(() => {
-    categoriesRef.current = categories;
-  }, [categories]);
+function createInitialWorkspace(companyId: ActiveCompanyId): CompanyWorkspace {
+  const cats = loadCategoriesForCompany(companyId);
+  const assets = loadBrandAssetsForCompany(companyId);
+  const prodId = `${companyId}-prod-1`;
+  return {
+    categories: cats,
+    brandAssets: { ...assets, watermarkLogoDataUrl: null },
+    batchItems: [createInitialProduct(cats, prodId, "Produk 1", 1)],
+    activeProductId: prodId,
+    activeSlotIndex: 0,
+  };
+}
 
-  const [brandAssets, setBrandAssets] = useState<BrandAssets>(() => ({
-    ...loadBrandAssets(),
-    watermarkLogoDataUrl: null,
-  }));
+export default function App() {
+  const [workspaces, setWorkspaces] = useState<Record<ActiveCompanyId, CompanyWorkspace>>(
+    () => ({
+      "1souvenir": createInitialWorkspace("1souvenir"),
+      souvenirminiatur: createInitialWorkspace("souvenirminiatur"),
+    })
+  );
+  const workspacesRef = useRef(workspaces);
+  useEffect(() => {
+    workspacesRef.current = workspaces;
+  }, [workspaces]);
+
   const [exportFormat, setExportFormat] = useState<ExportFormat>(() => loadExportFormat());
 
-  const [batchItems, setBatchItems] = useState<ProductBatchItem[]>(() => [
-    createInitialProduct(loadCategories(), "prod-1", "Produk 1", 1),
-  ]);
-  const [activeProductId, setActiveProductId] = useState<string>("prod-1");
-  const [activeSlotIndex, setActiveSlotIndex] = useState<SlotIndex>(0);
-
   const [viewMode, setViewMode] = useState<AppViewMode>(() => getInitialViewMode());
-  const [activeCompanyId, setActiveCompanyId] = useState<CompanyId>("1souvenir");
+  const [activeCompanyId, setActiveCompanyId] = useState<CompanyId>(() =>
+    getInitialCompanyId()
+  );
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState<boolean>(true);
   const [showBefore, setShowBefore] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
@@ -147,6 +186,16 @@ export default function App() {
 
   const activeCompany = useMemo(() => getCompanyById(activeCompanyId), [activeCompanyId]);
   const isCompanyActive = activeCompany.status === "active";
+  const workspaceCompanyId: ActiveCompanyId = isActiveCompanyId(activeCompanyId)
+    ? activeCompanyId
+    : "1souvenir";
+  const currentWorkspace = workspaces[workspaceCompanyId];
+
+  const categories = currentWorkspace.categories;
+  const brandAssets = currentWorkspace.brandAssets;
+  const batchItems = currentWorkspace.batchItems;
+  const activeProductId = currentWorkspace.activeProductId;
+  const activeSlotIndex = currentWorkspace.activeSlotIndex;
 
   const [wpSyncState, setWpSyncState] = useState<WordPressSyncState>({
     status: "local",
@@ -171,6 +220,21 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
+  const updateWorkspace = useCallback(
+    (
+      companyId: ActiveCompanyId,
+      updater: (ws: CompanyWorkspace) => CompanyWorkspace
+    ) => {
+      setWorkspaces((prev) => {
+        const nextWs = updater(prev[companyId]);
+        const nextAll = { ...prev, [companyId]: nextWs };
+        workspacesRef.current = nextAll;
+        return nextAll;
+      });
+    },
+    []
+  );
+
   const activeProduct = useMemo(
     () => batchItems.find((item) => item.id === activeProductId) ?? batchItems[0],
     [batchItems, activeProductId]
@@ -186,13 +250,54 @@ export default function App() {
 
   const productCode = formatProductCode(meta.categoryCode, meta.sequenceNumber);
 
+  const activeProductCodes = useMemo<Record<ActiveCompanyId, string>>(() => {
+    const getCode = (id: ActiveCompanyId) => {
+      const ws = workspaces[id];
+      const prod =
+        ws.batchItems.find((item) => item.id === ws.activeProductId) ??
+        ws.batchItems[0];
+      return formatProductCode(prod.meta.categoryCode, prod.meta.sequenceNumber);
+    };
+    return {
+      "1souvenir": getCode("1souvenir"),
+      souvenirminiatur: getCode("souvenirminiatur"),
+    };
+  }, [workspaces]);
+
+  const populatedCounts = useMemo<Record<ActiveCompanyId, number>>(() => {
+    const getCount = (id: ActiveCompanyId) => {
+      const ws = workspaces[id];
+      const prod =
+        ws.batchItems.find((item) => item.id === ws.activeProductId) ??
+        ws.batchItems[0];
+      return prod.slots.filter((s) => Boolean(s.imageUrl)).length;
+    };
+    return {
+      "1souvenir": getCount("1souvenir"),
+      souvenirminiatur: getCount("souvenirminiatur"),
+    };
+  }, [workspaces]);
+
+  const setActiveSlotIndex = useCallback(
+    (index: SlotIndex) => {
+      updateWorkspace(workspaceCompanyId, (ws) => ({
+        ...ws,
+        activeSlotIndex: index,
+      }));
+    },
+    [updateWorkspace, workspaceCompanyId]
+  );
+
   const updateProductById = useCallback(
     (productId: string, updater: (item: ProductBatchItem) => ProductBatchItem) => {
-      setBatchItems((prev) =>
-        prev.map((item) => (item.id === productId ? updater(item) : item))
-      );
+      updateWorkspace(workspaceCompanyId, (ws) => ({
+        ...ws,
+        batchItems: ws.batchItems.map((item) =>
+          item.id === productId ? updater(item) : item
+        ),
+      }));
     },
-    []
+    [updateWorkspace, workspaceCompanyId]
   );
 
   const updateActiveProduct = useCallback(
@@ -202,19 +307,22 @@ export default function App() {
     [activeProduct.id, updateProductById]
   );
 
-  const persistCategoryNumber = useCallback((code: string, seqNum: number) => {
-    setCategories((prev) => {
-      const updated = prev.map((cat) =>
-        cat.code === code
-          ? { ...cat, lastNumber: Math.max(cat.lastNumber, seqNum) }
-          : cat
-      );
-      categoriesRef.current = updated;
-      saveCategories(updated);
-      return updated;
-    });
-  }, []);
+  const persistCategoryNumber = useCallback(
+    (code: string, seqNum: number, companyId: ActiveCompanyId = workspaceCompanyId) => {
+      updateWorkspace(companyId, (ws) => {
+        const updated = ws.categories.map((cat) =>
+          cat.code === code
+            ? { ...cat, lastNumber: Math.max(cat.lastNumber, seqNum) }
+            : cat
+        );
+        saveCategoriesForCompany(companyId, updated);
+        return { ...ws, categories: updated };
+      });
+    },
+    [updateWorkspace, workspaceCompanyId]
+  );
 
+  // WordPress auto-sync strictly scoped to 1SOUVENIR (plakatpiala.com)
   const syncFromWordPress = useCallback(
     async (options?: { updateProductSequences?: boolean }) => {
       setWpSyncState((prev) => ({
@@ -236,27 +344,17 @@ export default function App() {
         }
         const res = proxyRes.data;
 
-        const mergedCats = mergeWordPressCodesIntoCategories(
-          categoriesRef.current,
-          res.codes
-        );
-        categoriesRef.current = mergedCats;
-        setCategories(mergedCats);
-        saveCategories(mergedCats);
+        updateWorkspace("1souvenir", (ws) => {
+          const mergedCats = mergeWordPressCodesIntoCategories(
+            ws.categories,
+            res.codes
+          );
+          saveCategoriesForCompany("1souvenir", mergedCats);
 
-        const nextWpState: WordPressSyncState = {
-          status: "synced",
-          updatedAt: res.updated_at,
-          codes: res.codes,
-          errorMessage: null,
-        };
-        wpSyncStateRef.current = nextWpState;
-        setWpSyncState(nextWpState);
-
-        if (options?.updateProductSequences !== false) {
-          const usedPerCategory = new Map<string, number>();
-          setBatchItems((prev) =>
-            prev.map((item) => {
+          let nextBatchItems = ws.batchItems;
+          if (options?.updateProductSequences !== false) {
+            const usedPerCategory = new Map<string, number>();
+            nextBatchItems = ws.batchItems.map((item) => {
               const upper = item.meta.categoryCode.toUpperCase();
               const wpEntry = res.codes[upper];
               if (!wpEntry) return item;
@@ -269,9 +367,24 @@ export default function App() {
                   sequenceNumber: wpEntry.next + offset,
                 },
               };
-            })
-          );
-        }
+            });
+          }
+
+          return {
+            ...ws,
+            categories: mergedCats,
+            batchItems: nextBatchItems,
+          };
+        });
+
+        const nextWpState: WordPressSyncState = {
+          status: "synced",
+          updatedAt: res.updated_at,
+          codes: res.codes,
+          errorMessage: null,
+        };
+        wpSyncStateRef.current = nextWpState;
+        setWpSyncState(nextWpState);
 
         return res;
       } catch {
@@ -284,19 +397,65 @@ export default function App() {
         return null;
       }
     },
-    []
+    [updateWorkspace]
   );
 
-  // Auto-sync silently on first load via server-side /api/wp-last-codes
+  // Live WordPress auto-sync for SouvenirMiniatur (souvenirminiatur.com)
+  const syncSouvenirMiniaturFromWeb = useCallback(async () => {
+    try {
+      const res = await fetchSouvenirMiniaturLastCodesFromServer();
+      if (!res.data) return null;
+      const liveCodes = res.data.codes;
+
+      updateWorkspace("souvenirminiatur", (ws) => {
+        const mergedCats = mergeWordPressCodesIntoCategories(
+          ws.categories,
+          liveCodes
+        );
+        saveCategoriesForCompany("souvenirminiatur", mergedCats);
+
+        const usedPerCategory = new Map<string, number>();
+        const nextBatchItems = ws.batchItems.map((item) => {
+          const upper = item.meta.categoryCode.toUpperCase();
+          const entry = liveCodes[upper];
+          if (!entry) return item;
+          const offset = usedPerCategory.get(upper) ?? 0;
+          usedPerCategory.set(upper, offset + 1);
+          return {
+            ...item,
+            meta: {
+              ...item.meta,
+              sequenceNumber: entry.next + offset,
+            },
+          };
+        });
+
+        return {
+          ...ws,
+          categories: mergedCats,
+          batchItems: nextBatchItems,
+        };
+      });
+
+      return res.data;
+    } catch {
+      return null;
+    }
+  }, [updateWorkspace]);
+
+  // Auto-sync silently on first load for both active brands (1SOUVENIR & SouvenirMiniatur)
   useEffect(() => {
     void syncFromWordPress({ updateProductSequences: true });
-  }, [syncFromWordPress]);
+    void syncSouvenirMiniaturFromWeb();
+  }, [syncFromWordPress, syncSouvenirMiniaturFromWeb]);
 
   const handleUploadFiles = useCallback(
     async (fileList: FileList | File[], targetSlot?: SlotIndex) => {
       const files = Array.from(fileList);
       if (files.length === 0) return;
 
+      const targetCompanyId = workspaceCompanyId;
+      const targetCompany = getCompanyById(targetCompanyId);
       const hasZip = files.some(isZipFile);
 
       // Single-slot replacement (non-ZIP, single image dropped/selected on a specific slot)
@@ -309,14 +468,19 @@ export default function App() {
 
         const dataUrl = await readFileAsDataUrl(file);
         const img = await loadImageElement(dataUrl);
-        const updatedSlots = activeProduct.slots.map((slot) =>
+        const wsSnapshot = workspacesRef.current[targetCompanyId];
+        const currentProd =
+          wsSnapshot.batchItems.find((i) => i.id === wsSnapshot.activeProductId) ??
+          wsSnapshot.batchItems[0];
+
+        const updatedSlots = currentProd.slots.map((slot) =>
           slot.index === targetSlot
             ? {
                 ...slot,
                 imageUrl: dataUrl,
                 fileName: file.name,
-                naturalWidth: img?.naturalWidth ?? 1000,
-                naturalHeight: img?.naturalHeight ?? 1250,
+                naturalWidth: img?.naturalWidth ?? targetCompany.canvas.width,
+                naturalHeight: img?.naturalHeight ?? targetCompany.canvas.height,
                 detectedBox: null,
                 adjustments: createDefaultAdjustments(targetSlot),
               }
@@ -328,50 +492,61 @@ export default function App() {
           .filter((name): name is string => Boolean(name));
         const detected = detectProductFromFilenames(
           slotFileNames,
-          activeProduct.label,
-          categoriesRef.current
+          currentProd.label,
+          wsSnapshot.categories
         );
 
         const shouldUpdateMeta =
-          targetSlot === 0 || !activeProduct.meta.detectedPlaqueType;
+          targetSlot === 0 || !currentProd.meta.detectedPlaqueType;
 
-        let nextMeta = activeProduct.meta;
+        let nextMeta = currentProd.meta;
+        let nextCategories = wsSnapshot.categories;
+
         if (shouldUpdateMeta) {
-          const currentCats = categoriesRef.current;
-          const catChanged = detected.categoryCode !== activeProduct.meta.categoryCode;
-          const matchedCat = currentCats.find((c) => c.code === detected.categoryCode);
+          const catChanged = detected.categoryCode !== currentProd.meta.categoryCode;
+          const matchedCat = wsSnapshot.categories.find(
+            (c) => c.code === detected.categoryCode
+          );
           const nextSeq = catChanged
-            ? (matchedCat ? matchedCat.lastNumber + 1 : 1)
-            : activeProduct.meta.sequenceNumber;
+            ? matchedCat
+              ? matchedCat.lastNumber + 1
+              : 1
+            : currentProd.meta.sequenceNumber;
 
           if (catChanged && matchedCat) {
-            const updatedCats = currentCats.map((c) =>
+            nextCategories = wsSnapshot.categories.map((c) =>
               c.code === detected.categoryCode
                 ? { ...c, lastNumber: Math.max(c.lastNumber, nextSeq) }
                 : c
             );
-            categoriesRef.current = updatedCats;
-            setCategories(updatedCats);
-            saveCategories(updatedCats);
+            saveCategoriesForCompany(targetCompanyId, nextCategories);
           }
 
           nextMeta = {
             categoryCode: detected.categoryCode,
             sequenceNumber: nextSeq,
-            seoSlug: detected.seoSlug || activeProduct.meta.seoSlug,
+            seoSlug: detected.seoSlug || currentProd.meta.seoSlug,
             detectedSummary: detected.detectedSummary,
             detectedPlaqueType: detected.detectedPlaqueType,
           };
         }
 
-        updateActiveProduct((item) => ({
-          ...item,
-          slots: updatedSlots,
-          meta: nextMeta,
-          status: "done",
-          error: null,
+        updateWorkspace(targetCompanyId, (ws) => ({
+          ...ws,
+          categories: nextCategories,
+          activeSlotIndex: targetSlot,
+          batchItems: ws.batchItems.map((item) =>
+            item.id === currentProd.id
+              ? {
+                  ...item,
+                  slots: updatedSlots,
+                  meta: nextMeta,
+                  status: "done",
+                  error: null,
+                }
+              : item
+          ),
         }));
-        setActiveSlotIndex(targetSlot);
         setShowBefore(false);
         if (shouldUpdateMeta) {
           showToast(
@@ -384,7 +559,7 @@ export default function App() {
         return;
       }
 
-      // ZIP archive or multi-image upload — instant filename-based grouping & plaque detection
+      // ZIP archive or multi-image upload — instant filename-based grouping & detection
       setIsExtractingZip(true);
       try {
         const { groups, totalImages, hasZipSource } = await extractImagesFromFiles(files);
@@ -397,7 +572,11 @@ export default function App() {
           return;
         }
 
-        const workingCats = categoriesRef.current.map((c) => ({ ...c }));
+        const wsSnapshot = workspacesRef.current[targetCompanyId];
+        const currentProd =
+          wsSnapshot.batchItems.find((i) => i.id === wsSnapshot.activeProductId) ??
+          wsSnapshot.batchItems[0];
+        const workingCats = wsSnapshot.categories.map((c) => ({ ...c }));
         const allocateSequence = (categoryCode: string): number => {
           const cat = workingCats.find((c) => c.code === categoryCode);
           if (!cat) return 1;
@@ -411,7 +590,7 @@ export default function App() {
           const nextSlots =
             targetSlot !== undefined && !hasZipSource
               ? (() => {
-                  const cloned = activeProduct.slots.map((s) => ({
+                  const cloned = currentProd.slots.map((s) => ({
                     ...s,
                     adjustments: { ...s.adjustments },
                   }));
@@ -437,25 +616,31 @@ export default function App() {
             workingCats
           );
           const nextSeq = allocateSequence(detected.categoryCode);
-          categoriesRef.current = workingCats;
-          setCategories(workingCats);
-          saveCategories(workingCats);
+          saveCategoriesForCompany(targetCompanyId, workingCats);
 
-          updateActiveProduct((item) => ({
-            ...item,
-            label: group.label || item.label,
-            slots: nextSlots,
-            meta: {
-              categoryCode: detected.categoryCode,
-              sequenceNumber: nextSeq,
-              seoSlug: detected.seoSlug,
-              detectedSummary: detected.detectedSummary,
-              detectedPlaqueType: detected.detectedPlaqueType,
-            },
-            status: "done",
-            error: null,
+          updateWorkspace(targetCompanyId, (ws) => ({
+            ...ws,
+            categories: workingCats,
+            activeSlotIndex: targetSlot ?? 0,
+            batchItems: ws.batchItems.map((item) =>
+              item.id === currentProd.id
+                ? {
+                    ...item,
+                    label: group.label || item.label,
+                    slots: nextSlots,
+                    meta: {
+                      categoryCode: detected.categoryCode,
+                      sequenceNumber: nextSeq,
+                      seoSlug: detected.seoSlug,
+                      detectedSummary: detected.detectedSummary,
+                      detectedPlaqueType: detected.detectedPlaqueType,
+                    },
+                    status: "done",
+                    error: null,
+                  }
+                : item
+            ),
           }));
-          setActiveSlotIndex(targetSlot ?? 0);
           setShowBefore(false);
           showToast(
             `${totalImages} foto dimuat${hasZipSource ? " dari .ZIP" : ""} — ${
@@ -467,7 +652,7 @@ export default function App() {
 
         // Multi-product batch (multiple products detected from filenames / ZIP folders)
         const newBatchItems: ProductBatchItem[] = groups.map((group, idx) => {
-          const nextId = `prod-${batchIdCounterRef.current++}`;
+          const nextId = `${targetCompanyId}-prod-${batchIdCounterRef.current++}`;
           const detected = detectProductFromFilenames(
             group.items.map((i) => i.name),
             group.label,
@@ -490,17 +675,17 @@ export default function App() {
           };
         });
 
-        categoriesRef.current = workingCats;
-        setCategories(workingCats);
-        saveCategories(workingCats);
+        saveCategoriesForCompany(targetCompanyId, workingCats);
 
-        setBatchItems(newBatchItems);
-        setActiveProductId(newBatchItems[0].id);
-        setActiveSlotIndex(0);
+        updateWorkspace(targetCompanyId, (ws) => ({
+          ...ws,
+          categories: workingCats,
+          batchItems: newBatchItems,
+          activeProductId: newBatchItems[0].id,
+          activeSlotIndex: 0,
+        }));
         setShowBefore(false);
-        showToast(
-          `${totalImages} foto dimuat (${newBatchItems.length} produk).`
-        );
+        showToast(`${totalImages} foto dimuat (${newBatchItems.length} produk).`);
       } catch (err: unknown) {
         showToast(
           err instanceof Error
@@ -511,12 +696,12 @@ export default function App() {
         setIsExtractingZip(false);
       }
     },
-    [activeProduct, showToast, updateActiveProduct]
+    [showToast, updateWorkspace, workspaceCompanyId]
   );
 
   const handleNewProduct = useCallback(() => {
-    const nextId = `prod-${batchIdCounterRef.current++}`;
-    const currentCats = categoriesRef.current;
+    const nextId = `${workspaceCompanyId}-prod-${batchIdCounterRef.current++}`;
+    const currentCats = workspacesRef.current[workspaceCompanyId].categories;
     const matched = currentCats.find((c) => c.code === activeProduct.meta.categoryCode);
     const nextSeq = matched
       ? Math.max(matched.lastNumber + 1, activeProduct.meta.sequenceNumber + 1)
@@ -537,42 +722,63 @@ export default function App() {
       error: null,
     };
 
-    setBatchItems([fresh]);
-    setActiveProductId(fresh.id);
-    setActiveSlotIndex(0);
+    updateWorkspace(workspaceCompanyId, (ws) => ({
+      ...ws,
+      batchItems: [fresh],
+      activeProductId: fresh.id,
+      activeSlotIndex: 0,
+    }));
     setShowBefore(false);
     showToast("Produk baru siap.");
-  }, [activeProduct.meta.categoryCode, activeProduct.meta.sequenceNumber, showToast]);
+  }, [
+    activeProduct.meta.categoryCode,
+    activeProduct.meta.sequenceNumber,
+    showToast,
+    updateWorkspace,
+    workspaceCompanyId,
+  ]);
 
-  const handleSelectProduct = useCallback((productId: string) => {
-    setActiveProductId(productId);
-    setActiveSlotIndex(0);
-    setShowBefore(false);
-  }, []);
+  const handleSelectProduct = useCallback(
+    (productId: string) => {
+      updateWorkspace(workspaceCompanyId, (ws) => ({
+        ...ws,
+        activeProductId: productId,
+        activeSlotIndex: 0,
+      }));
+      setShowBefore(false);
+    },
+    [updateWorkspace, workspaceCompanyId]
+  );
 
   const handleRemoveProduct = useCallback(
     (productId: string) => {
-      setBatchItems((prev) => {
-        const remaining = prev.filter((item) => item.id !== productId);
+      updateWorkspace(workspaceCompanyId, (ws) => {
+        const remaining = ws.batchItems.filter((item) => item.id !== productId);
         if (remaining.length === 0) {
           const fresh = createInitialProduct(
-            categoriesRef.current,
-            `prod-${batchIdCounterRef.current++}`,
+            ws.categories,
+            `${workspaceCompanyId}-prod-${batchIdCounterRef.current++}`,
             "Produk 1",
             1
           );
-          setActiveProductId(fresh.id);
-          setActiveSlotIndex(0);
-          return [fresh];
+          return {
+            ...ws,
+            batchItems: [fresh],
+            activeProductId: fresh.id,
+            activeSlotIndex: 0,
+          };
         }
-        if (activeProductId === productId) {
-          setActiveProductId(remaining[0].id);
-          setActiveSlotIndex(0);
-        }
-        return remaining;
+        const nextActiveId =
+          ws.activeProductId === productId ? remaining[0].id : ws.activeProductId;
+        return {
+          ...ws,
+          batchItems: remaining,
+          activeProductId: nextActiveId,
+          activeSlotIndex: ws.activeProductId === productId ? 0 : ws.activeSlotIndex,
+        };
       });
     },
-    [activeProductId]
+    [updateWorkspace, workspaceCompanyId]
   );
 
   const handleSwapToMain = useCallback(
@@ -584,7 +790,7 @@ export default function App() {
       setActiveSlotIndex(0);
       showToast(`Slot ${fromIndex + 1} dijadikan Foto Utama.`);
     },
-    [showToast, updateActiveProduct]
+    [setActiveSlotIndex, showToast, updateActiveProduct]
   );
 
   const handleReorderSlots = useCallback(
@@ -595,7 +801,7 @@ export default function App() {
       }));
       setActiveSlotIndex(toIndex);
     },
-    [updateActiveProduct]
+    [setActiveSlotIndex, updateActiveProduct]
   );
 
   const handleRemoveSlot = useCallback(
@@ -623,7 +829,10 @@ export default function App() {
   const handleChangeCategory = useCallback(
     (code: string) => {
       const found = categories.find((c) => c.code === code);
-      const wpEntry = wpSyncStateRef.current.codes[code.toUpperCase()];
+      const wpEntry =
+        workspaceCompanyId === "1souvenir"
+          ? wpSyncStateRef.current.codes[code.toUpperCase()]
+          : undefined;
       const nextSeq = wpEntry ? wpEntry.next : found ? found.lastNumber + 1 : 1;
       updateActiveProduct((item) => ({
         ...item,
@@ -634,7 +843,7 @@ export default function App() {
         },
       }));
     },
-    [categories, updateActiveProduct]
+    [categories, updateActiveProduct, workspaceCompanyId]
   );
 
   const handleIncrementSequence = useCallback(() => {
@@ -726,7 +935,8 @@ export default function App() {
         meta,
         DEFAULT_TEMPLATE_CONFIG,
         brandAssets,
-        exportFormat
+        exportFormat,
+        workspaceCompanyId
       );
       showToast(`Foto diunduh: ${filename}`);
     } catch (err: unknown) {
@@ -734,7 +944,15 @@ export default function App() {
     } finally {
       setIsDownloadingSingle(false);
     }
-  }, [slots, activeSlotIndex, meta, brandAssets, exportFormat, showToast]);
+  }, [
+    slots,
+    activeSlotIndex,
+    meta,
+    brandAssets,
+    exportFormat,
+    workspaceCompanyId,
+    showToast,
+  ]);
 
   const handleDownloadZip = useCallback(async () => {
     if (populatedCount === 0) return;
@@ -745,9 +963,10 @@ export default function App() {
         meta,
         DEFAULT_TEMPLATE_CONFIG,
         brandAssets,
-        exportFormat
+        exportFormat,
+        workspaceCompanyId
       );
-      persistCategoryNumber(meta.categoryCode, meta.sequenceNumber);
+      persistCategoryNumber(meta.categoryCode, meta.sequenceNumber, workspaceCompanyId);
       showToast(`${count} foto dikemas ke ${zipName}`);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : "Gagal membuat file ZIP.");
@@ -760,6 +979,7 @@ export default function App() {
     meta,
     brandAssets,
     exportFormat,
+    workspaceCompanyId,
     persistCategoryNumber,
     showToast,
   ]);
@@ -771,11 +991,16 @@ export default function App() {
         batchItems,
         DEFAULT_TEMPLATE_CONFIG,
         brandAssets,
-        exportFormat
+        exportFormat,
+        workspaceCompanyId
       );
       for (const product of batchItems) {
         if (product.slots.some((s) => Boolean(s.imageUrl))) {
-          persistCategoryNumber(product.meta.categoryCode, product.meta.sequenceNumber);
+          persistCategoryNumber(
+            product.meta.categoryCode,
+            product.meta.sequenceNumber,
+            workspaceCompanyId
+          );
         }
       }
       showToast(`${photoCount} foto (${productCount} produk) dikemas ke ${zipName}`);
@@ -788,6 +1013,7 @@ export default function App() {
     batchItems,
     brandAssets,
     exportFormat,
+    workspaceCompanyId,
     persistCategoryNumber,
     showToast,
   ]);
@@ -795,31 +1021,46 @@ export default function App() {
   const handleSaveAssets = useCallback(
     (next: BrandAssets) => {
       const sanitized: BrandAssets = { ...next, watermarkLogoDataUrl: null };
-      setBrandAssets(sanitized);
-      saveBrandAssets(sanitized);
-      showToast("Aset logo & nomor WhatsApp tersimpan.");
+      updateWorkspace(workspaceCompanyId, (ws) => ({
+        ...ws,
+        brandAssets: sanitized,
+      }));
+      saveBrandAssetsForCompany(workspaceCompanyId, sanitized);
+      showToast(`Aset ${getCompanyById(workspaceCompanyId).name} tersimpan.`);
     },
-    [showToast]
+    [showToast, updateWorkspace, workspaceCompanyId]
   );
 
   const handleSaveCategories = useCallback(
     (next: CategoryConfig[]) => {
-      setCategories(next);
-      categoriesRef.current = next;
-      saveCategories(next);
-      if (!next.some((c) => c.code === meta.categoryCode) && next[0]) {
-        updateActiveProduct((item) => ({
-          ...item,
-          meta: {
-            ...item.meta,
-            categoryCode: next[0].code,
-            sequenceNumber: next[0].lastNumber + 1,
-          },
-        }));
-      }
+      saveCategoriesForCompany(workspaceCompanyId, next);
+      updateWorkspace(workspaceCompanyId, (ws) => {
+        const currentProd =
+          ws.batchItems.find((i) => i.id === ws.activeProductId) ?? ws.batchItems[0];
+        let nextBatch = ws.batchItems;
+        if (!next.some((c) => c.code === currentProd.meta.categoryCode) && next[0]) {
+          nextBatch = ws.batchItems.map((item) =>
+            item.id === currentProd.id
+              ? {
+                  ...item,
+                  meta: {
+                    ...item.meta,
+                    categoryCode: next[0].code,
+                    sequenceNumber: next[0].lastNumber + 1,
+                  },
+                }
+              : item
+          );
+        }
+        return {
+          ...ws,
+          categories: next,
+          batchItems: nextBatch,
+        };
+      });
       showToast("Daftar kode kategori & nomor urut diperbarui.");
     },
-    [meta.categoryCode, showToast, updateActiveProduct]
+    [showToast, updateWorkspace, workspaceCompanyId]
   );
 
   const handleChangeExportFormat = useCallback((fmt: ExportFormat) => {
@@ -830,25 +1071,35 @@ export default function App() {
   const handleSelectCompany = useCallback((id: CompanyId) => {
     setActiveCompanyId(id);
     setViewMode("studio");
-    if (id !== "1souvenir") {
+    setShowBefore(false);
+    if (!isActiveCompanyId(id)) {
       setMobileTab("canvas");
     }
   }, []);
+
+  const modalCompany = useMemo(
+    () => getCompanyById(workspaceCompanyId),
+    [workspaceCompanyId]
+  );
 
   if (viewMode === "home") {
     return (
       <>
         <CompanyHomeHub
-          activeProductCode={productCode}
-          populatedCount={populatedCount}
+          activeProductCodes={activeProductCodes}
+          populatedCounts={populatedCounts}
           onEnterCompany={handleSelectCompany}
-          onQuickOpenAssets={() => setIsAssetsModalOpen(true)}
+          onQuickOpenAssets={(id) => {
+            if (id) setActiveCompanyId(id);
+            setIsAssetsModalOpen(true);
+          }}
         />
 
         {/* Modal Kelola Kode & Aset (also accessible from Home) */}
         <BrandAssetsModal
-          key={isAssetsModalOpen ? "open" : "closed"}
+          key={`${workspaceCompanyId}-${isAssetsModalOpen ? "open" : "closed"}`}
           isOpen={isAssetsModalOpen}
+          company={modalCompany}
           assets={brandAssets}
           categories={categories}
           onClose={() => setIsAssetsModalOpen(false)}
@@ -906,7 +1157,7 @@ export default function App() {
                 { id: "inspector", label: "Pengaturan", icon: SlidersHorizontal },
               ] as const)
             : ([
-                { id: "slots", label: "Perusahaan", icon: Layers },
+                { id: "slots", label: "Slot", icon: Layers },
                 { id: "canvas", label: "Pratinjau", icon: ImageIcon },
               ] as const)
         ).map((tab) => {
@@ -948,13 +1199,13 @@ export default function App() {
             onRemoveProduct={handleRemoveProduct}
             onSelectSlot={(idx) => {
               setActiveSlotIndex(idx);
-              if (activeCompanyId !== "1souvenir") {
+              if (!isCompanyActive) {
                 setActiveCompanyId("1souvenir");
               }
               setMobileTab("canvas");
             }}
             onUploadFiles={(files, targetSlot) => {
-              if (activeCompanyId !== "1souvenir") {
+              if (!isCompanyActive) {
                 setActiveCompanyId("1souvenir");
               }
               void handleUploadFiles(files, targetSlot);
@@ -965,7 +1216,7 @@ export default function App() {
           />
         </div>
 
-        {/* Center Stage: Live 4:5 Canvas (1SOUVENIR) or Coming Soon Brand Stage */}
+        {/* Center Stage: Live Brand Canvas (1SOUVENIR 4:5 / SouvenirMiniatur 1:1) or Coming Soon */}
         <div
           className={`${
             mobileTab === "canvas" ? "flex" : "hidden"
@@ -973,6 +1224,7 @@ export default function App() {
         >
           {isCompanyActive ? (
             <CenterCanvasStage
+              companyId={workspaceCompanyId}
               slots={slots}
               activeSlotIndex={activeSlotIndex}
               meta={meta}
@@ -998,7 +1250,7 @@ export default function App() {
           )}
         </div>
 
-        {/* Collapsible Right Inspector Panel (320px, hidden on desktop when toggled off or on Coming Soon brands) */}
+        {/* Collapsible Right Inspector Panel (320px) */}
         {isCompanyActive && (
           <div
             className={`${
@@ -1006,6 +1258,7 @@ export default function App() {
             } ${isRightSidebarOpen ? "lg:flex" : "lg:hidden"} flex-col lg:h-full min-h-0`}
           >
             <RightInspectorPanel
+              companyId={workspaceCompanyId}
               activeSlot={slots[activeSlotIndex]}
               meta={meta}
               categories={categories}
@@ -1024,8 +1277,9 @@ export default function App() {
 
       {/* Modal Kelola Kode & Aset */}
       <BrandAssetsModal
-        key={isAssetsModalOpen ? "open" : "closed"}
+        key={`${workspaceCompanyId}-${isAssetsModalOpen ? "open" : "closed"}`}
         isOpen={isAssetsModalOpen}
+        company={modalCompany}
         assets={brandAssets}
         categories={categories}
         onClose={() => setIsAssetsModalOpen(false)}

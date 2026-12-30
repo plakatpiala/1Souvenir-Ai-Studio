@@ -14,6 +14,16 @@ export const CANVAS_HEIGHT = 1250;
 
 export const DEFAULT_WHATSAPP = "0851 5888 7675";
 
+export const DEFAULT_SOUVENIRMINIATUR_ASSETS = {
+  watermarkLogoDataUrl: null as string | null,
+  colorLogoDataUrl: null as string | null,
+  whatsappNumber: "0822 805 805 56",
+  secondaryPhone: "0877 805 805 56",
+  callLabel: "call us now",
+  email: "souvmin@gmail.com",
+  watermarkText: "www.souvenirminiatur.com",
+};
+
 export const DEFAULT_CATEGORIES: CategoryConfig[] = [
   { code: "PK", name: "Plakat Kayu", lastNumber: 859 },
   { code: "PA", name: "Plakat Akrilik", lastNumber: 958 },
@@ -36,6 +46,22 @@ export const DEFAULT_CATEGORIES: CategoryConfig[] = [
   { code: "KR", name: "Kalung Rektor", lastNumber: 204 },
   { code: "GC", name: "Corporate Gift / Gift Box", lastNumber: 210 },
 ];
+
+export const DEFAULT_SOUVENIRMINIATUR_CATEGORIES: CategoryConfig[] = [
+  { code: "MP", name: "Miniatur Pertambangan Minyak & Gas", lastNumber: 146 },
+  { code: "MB", name: "Miniatur Bangunan", lastNumber: 160 },
+  { code: "MK", name: "Miniatur Kendaraan", lastNumber: 99 },
+  { code: "MC", name: "Miniatur Custom", lastNumber: 59 },
+  { code: "MT", name: "Miniatur Tower dan Crane", lastNumber: 46 },
+  { code: "MJ", name: "Miniatur Jembatan", lastNumber: 17 },
+];
+
+export function getDefaultCategoriesForCompany(companyId: string): CategoryConfig[] {
+  if (companyId === "souvenirminiatur") {
+    return DEFAULT_SOUVENIRMINIATUR_CATEGORIES.map((c) => ({ ...c }));
+  }
+  return DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+}
 
 export const DEFAULT_TEMPLATE_CONFIG: TemplateConfig = {
   showProductCode: true,

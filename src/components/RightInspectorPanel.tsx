@@ -6,9 +6,11 @@ import type {
   ProductMeta,
   SlotAdjustments,
 } from "../types/studio";
+import type { CompanyId } from "../utils/companies";
 import { buildExportFilename } from "../utils/studioLogic";
 
 interface RightInspectorPanelProps {
+  companyId?: CompanyId;
   activeSlot: PhotoSlot;
   meta: ProductMeta;
   categories: CategoryConfig[];
@@ -149,6 +151,7 @@ function ToggleRow({ id, label, checked, onChange }: ToggleRowProps) {
 }
 
 export function RightInspectorPanel({
+  companyId = "1souvenir",
   activeSlot,
   meta,
   categories,
@@ -163,6 +166,10 @@ export function RightInspectorPanel({
 }: RightInspectorPanelProps) {
   const adj = activeSlot.adjustments;
   const isMainSlot = activeSlot.index === 0;
+  const seoPlaceholder =
+    companyId === "souvenirminiatur"
+      ? "miniatur-pipa-gas-pgn"
+      : "plakat-kayu-instansi";
   const previewFilename = buildExportFilename(
     meta.categoryCode,
     meta.sequenceNumber,
@@ -276,7 +283,7 @@ export function RightInspectorPanel({
               id="product-seo-slug"
               type="text"
               value={meta.seoSlug}
-              placeholder="plakat-kayu-instansi"
+              placeholder={seoPlaceholder}
               onChange={(e) => onChangeMeta({ seoSlug: e.target.value })}
               className="h-8.5 px-2.5 font-mono text-xs text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000] transition-colors"
             />

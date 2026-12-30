@@ -7,8 +7,12 @@ import type {
 } from "../types/studio";
 import { drawDefaultBrandLogo, drawWhatsAppRow } from "./brandVector";
 import {
-  CANVAS_HEIGHT,
-  CANVAS_WIDTH,
+  getCompanyById,
+  SOUVENIRMINIATUR_LOGO_URL,
+  type CompanyId,
+} from "./companies";
+import {
+  DEFAULT_SOUVENIRMINIATUR_ASSETS,
   formatProductCode,
   getSlotSafeRect,
 } from "./studioLogic";
@@ -17,11 +21,21 @@ import {
   OFFICIAL_WATERMARK_LOGO_URL,
 } from "./sampleSet";
 
-export function resolveColorLogoUrl(assets: BrandAssets): string {
-  return assets.colorLogoDataUrl || OFFICIAL_COLOR_LOGO_URL;
+export function resolveColorLogoUrl(
+  assets: BrandAssets,
+  companyId: CompanyId = "1souvenir"
+): string {
+  if (assets.colorLogoDataUrl) return assets.colorLogoDataUrl;
+  return companyId === "souvenirminiatur"
+    ? SOUVENIRMINIATUR_LOGO_URL
+    : OFFICIAL_COLOR_LOGO_URL;
 }
 
-export function resolveWatermarkLogoUrl(assets: BrandAssets): string {
+export function resolveWatermarkLogoUrl(
+  assets: BrandAssets,
+  companyId: CompanyId = "1souvenir"
+): string | null {
+  if (companyId === "souvenirminiatur") return null;
   return assets.watermarkLogoDataUrl || OFFICIAL_WATERMARK_LOGO_URL;
 }
 
@@ -34,6 +48,7 @@ export interface LoadedImages {
 export interface ComposeOptions {
   showBefore?: boolean;
   showGrid?: boolean;
+  companyId?: CompanyId;
 }
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -59,8 +74,9 @@ export function loadImageElement(src: string | null): Promise<HTMLImageElement |
 }
 
 /**
- * Renders the 1000 x 1250 px catalog photo onto a Canvas 2D context.
- * Automatically applies Template Slot 1 (Main Photo) or Template Slot 2/3 (Gallery Photo).
+ * Renders the company catalog photo onto a Canvas 2D context:
+ * - 1SOUVENIR: 1000 x 1250 px (4:5)
+ * - SouvenirMiniatur: 1000 x 1000 px (1:1)
  */
 export function renderSlotToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -71,10 +87,12 @@ export function renderSlotToCanvas(
   loaded: LoadedImages,
   options: ComposeOptions = {}
 ): void {
-  const { showBefore = false, showGrid = false } = options;
-  const W = CANVAS_WIDTH;
-  const H = CANVAS_HEIGHT;
+  const { showBefore = false, showGrid = false, companyId = "1souvenir" } = options;
+  const company = getCompanyById(companyId);
+  const W = company.canvas.width;
+  const H = company.canvas.height;
   const isMainSlot = slot.index === 0;
+  const isSouvenirMiniatur = companyId === "souvenirminiatur";
 
   ctx.save();
   ctx.clearRect(0, 0, W, H);
@@ -103,7 +121,6 @@ export function renderSlotToCanvas(
   drawStudioBackground(ctx, W, H, isMainSlot);
 
   // 3. PRODUCT IMAGE + CONTACT SHADOW
-  const safe = getSlotSafeRect(isMainSlot, W, H);
   const {
     rotation,
     scale,
@@ -117,14 +134,14 @@ export function renderSlotToCanvas(
 
   if (loaded.productImg) {
     const img = loaded.productImg;
-    // Full-bleed 100% cover framing for all 3 slots matching 1SOUVENIR catalog standard
+    // Full-bleed 100% cover framing for all 3 slots
     const baseFit = Math.max(W / img.naturalWidth, H / img.naturalHeight);
     const drawW = img.naturalWidth * baseFit * scale;
     const drawH = img.naturalHeight * baseFit * scale;
     const cx = W / 2 + offsetX;
     const cy = H / 2 + offsetY;
 
-    // 3a. Optional studio contact shadow underneath product base (0% default when raw photo already has natural shadow)
+    // 3a. Optional studio contact shadow underneath product base
     if (shadowIntensity > 0) {
       const shadowY = cy + drawH * 0.36;
       const shadowRx = Math.min(W * 0.42, drawW * 0.38);
@@ -163,12 +180,14 @@ export function renderSlotToCanvas(
     ctx.restore();
   } else {
     // Empty canvas state visual hint (never exported since export checks for image)
-    drawEmptyCanvasHint(ctx, W, H, isMainSlot);
+    drawEmptyCanvasHint(ctx, W, H, isMainSlot, isSouvenirMiniatur);
   }
 
   // 4. TEMPLATE OVERLAYS (100% crisp PNG / vector compositing)
-  if (isMainSlot) {
-    // --- TEMPLATE SLOT 1: FOTO UTAMA (matched to official 1SOUVENIR web photo proportions) ---
+  if (isSouvenirMiniatur) {
+    renderSouvenirMiniaturOverlays(ctx, W, H, isMainSlot, meta, template, assets, loaded);
+  } else if (isMainSlot) {
+    // --- 1SOUVENIR TEMPLATE SLOT 1: FOTO UTAMA ---
     // 4A. Top-Left Product Code (bold #111827, padding 48px top & 52px left)
     if (template.showProductCode) {
       const codeLabel = formatProductCode(meta.categoryCode, meta.sequenceNumber);
@@ -181,13 +200,13 @@ export function renderSlotToCanvas(
       ctx.restore();
     }
 
-    // 4B. Center Transparent White Watermark — strictly locked at fixed canvas center (57% width, never moves with product)
+    // 4B. Center Transparent White Watermark — strictly locked at fixed canvas center
     if (template.showWatermark && template.watermarkOpacity > 0) {
       const wmWidth = 570 * (template.watermarkScale / 100);
       drawWatermarkLayer(ctx, W / 2, H / 2, wmWidth, template.watermarkOpacity / 100, loaded.watermarkImg);
     }
 
-    // 4C. Bottom-Center Color Logo (~39% width) + WhatsApp Number (~31px, aligned cleanly below wordmark)
+    // 4C. Bottom-Center Color Logo (~39% width) + WhatsApp Number
     if (template.showFooterLogo) {
       const logoTargetW = 390;
       const logoCenterY = Math.round(H * 0.852);
@@ -199,8 +218,8 @@ export function renderSlotToCanvas(
       drawWhatsAppRow(ctx, W / 2 + 34, Math.round(H * 0.912), assets.whatsappNumber, 31);
     }
   } else {
-    // --- TEMPLATE SLOT 2 & 3: FOTO GALERI ---
-    // 4A. Top-Left Small Color Logo (~18.5% width = 185px, padding 40px top & 40px left) — NO product code!
+    // --- 1SOUVENIR TEMPLATE SLOT 2 & 3: FOTO GALERI ---
+    // 4A. Top-Left Small Color Logo — NO product code!
     if (template.showGalleryLogo) {
       const smallLogoW = 185;
       const padLeft = 40;
@@ -221,13 +240,11 @@ export function renderSlotToCanvas(
       }
     }
 
-    // 4B. Center Transparent White Watermark — strictly locked at fixed canvas center (57% width, never moves with product)
+    // 4B. Center Transparent White Watermark — strictly locked at fixed canvas center
     if (template.showWatermark && template.watermarkOpacity > 0) {
       const wmWidth = 570 * (template.watermarkScale / 100);
       drawWatermarkLayer(ctx, W / 2, H / 2, wmWidth, template.watermarkOpacity / 100, loaded.watermarkImg);
     }
-
-    // 4C. Bottom-Center intentionally EMPTY for Gallery templates!
   }
 
   // 5. OPTIONAL ALIGNMENT GRID (Preview only, never exported)
@@ -235,6 +252,150 @@ export function renderSlotToCanvas(
     drawAlignmentGrid(ctx, W, H, isMainSlot);
   }
 
+  ctx.restore();
+}
+
+function drawCrispOutlinedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  haloWidth = 3.2
+): void {
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  ctx.lineWidth = haloWidth;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = "#0A0A0A";
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function renderSouvenirMiniaturOverlays(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  isMainSlot: boolean,
+  meta: ProductMeta,
+  template: TemplateConfig,
+  assets: BrandAssets,
+  loaded: LoadedImages
+): void {
+  // 1. Top-Left Product Code — Slot 1 (Foto Utama) ONLY, hidden on Gallery 2 & 3
+  if (isMainSlot && template.showProductCode) {
+    const codeLabel = formatProductCode(meta.categoryCode, meta.sequenceNumber);
+    ctx.save();
+    ctx.font = `700 38px "Plus Jakarta Sans", sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    drawCrispOutlinedText(ctx, codeLabel, 41, 62, 2.4);
+    ctx.restore();
+  }
+
+  // 2. Top-Right SouvenirMiniatur Logo (all 3 slots, calibrated from live MP145/MC58 photos)
+  if (loaded.colorLogoImg) {
+    const maxW = 258;
+    const maxH = 122;
+    const ratio = Math.min(
+      maxW / Math.max(1, loaded.colorLogoImg.naturalWidth),
+      maxH / Math.max(1, loaded.colorLogoImg.naturalHeight)
+    );
+    const drawW = loaded.colorLogoImg.naturalWidth * ratio;
+    const drawH = loaded.colorLogoImg.naturalHeight * ratio;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(loaded.colorLogoImg, W - 38 - drawW, 26, drawW, drawH);
+    ctx.restore();
+  }
+
+  // 3. Center Horizontal Website Watermark ("www.souvenirminiatur.com") across ~55.2% height
+  // Calibrated from real souvenirminiatur.com photos: neutral translucent gray visible on BOTH white studio & dark bases
+  const watermarkText = (
+    assets.watermarkText ?? DEFAULT_SOUVENIRMINIATUR_ASSETS.watermarkText
+  ).trim();
+  if (template.showWatermark && watermarkText.length > 0) {
+    ctx.save();
+    const maxWmWidth = W * 0.72;
+    let fontSize = 50;
+    ctx.font = `400 ${fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
+    const measured = ctx.measureText(watermarkText).width;
+    if (measured > maxWmWidth) {
+      fontSize = Math.max(24, Math.floor((fontSize * maxWmWidth) / measured));
+      ctx.font = `400 ${fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const wmY = Math.round(H * 0.552);
+    ctx.fillStyle = "rgba(148, 148, 148, 0.36)";
+    ctx.fillText(watermarkText, W / 2, wmY);
+    ctx.restore();
+  }
+
+  // 4. Bottom-Left Contact Block ("call us now" italic underlined + 2 bold italic phone numbers)
+  const callLabel = (
+    assets.callLabel ?? DEFAULT_SOUVENIRMINIATUR_ASSETS.callLabel
+  ).trim();
+  const phone1 = (
+    assets.whatsappNumber || DEFAULT_SOUVENIRMINIATUR_ASSETS.whatsappNumber
+  ).trim();
+  const phone2 = (
+    assets.secondaryPhone ?? DEFAULT_SOUVENIRMINIATUR_ASSETS.secondaryPhone
+  ).trim();
+
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+
+  if (callLabel) {
+    ctx.font = `italic 400 29px "Plus Jakarta Sans", sans-serif`;
+    const labelX = 41;
+    const labelY = 856;
+    drawCrispOutlinedText(ctx, callLabel, labelX, labelY, 3.4);
+    const labelWidth = ctx.measureText(callLabel).width;
+    const underlineY = labelY + 32;
+    // White halo under dark underline for dark close-ups
+    ctx.beginPath();
+    ctx.moveTo(labelX, underlineY);
+    ctx.lineTo(labelX + labelWidth, underlineY);
+    ctx.lineWidth = 4.2;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(labelX, underlineY);
+    ctx.lineTo(labelX + labelWidth, underlineY);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "#0A0A0A";
+    ctx.stroke();
+  }
+
+  ctx.font = `italic 700 29px "Plus Jakarta Sans", sans-serif`;
+  if (phone1) {
+    drawCrispOutlinedText(ctx, phone1, 41, 905, 3.5);
+  }
+  if (phone2) {
+    drawCrispOutlinedText(ctx, phone2, 41, 944, 3.5);
+  }
+  ctx.restore();
+
+  // 5. Bottom-Right Email ("souvmin@gmail.com")
+  const email = (assets.email ?? DEFAULT_SOUVENIRMINIATUR_ASSETS.email).trim();
+  if (email) {
+    ctx.save();
+    ctx.font = `400 31px "Plus Jakarta Sans", sans-serif`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    drawCrispOutlinedText(ctx, email, W - 41, 938, 3.4);
+    ctx.restore();
+  }
+
+  // 6. Full-Width Bright Yellow Bottom Accent Bar (#FFD400, 12px tall)
+  ctx.save();
+  ctx.fillStyle = "#FFD400";
+  ctx.fillRect(0, H - 12, W, 12);
   ctx.restore();
 }
 
@@ -359,10 +520,20 @@ function drawEmptyCanvasHint(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
-  isMainSlot: boolean
+  isMainSlot: boolean,
+  isSouvenirMiniatur = false
 ): void {
   ctx.save();
-  const safe = getSlotSafeRect(isMainSlot, W, H);
+  const safe = isSouvenirMiniatur
+    ? {
+        x: 64,
+        y: 158,
+        width: W - 128,
+        height: H - 332,
+        centerX: W / 2,
+        centerY: 158 + (H - 332) / 2,
+      }
+    : getSlotSafeRect(isMainSlot, W, H);
   ctx.strokeStyle = "#D1D5DB";
   ctx.lineWidth = 2;
   ctx.setLineDash([12, 10]);
@@ -436,17 +607,19 @@ export async function exportSlotToBlob(
   template: TemplateConfig,
   assets: BrandAssets,
   format: ExportFormat,
-  quality = 0.9
+  quality = 0.9,
+  companyId: CompanyId = "1souvenir"
 ): Promise<Blob> {
+  const company = getCompanyById(companyId);
   const [productImg, watermarkImg, colorLogoImg] = await Promise.all([
     loadImageElement(slot.imageUrl),
-    loadImageElement(resolveWatermarkLogoUrl(assets)).catch(() => null),
-    loadImageElement(resolveColorLogoUrl(assets)).catch(() => null),
+    loadImageElement(resolveWatermarkLogoUrl(assets, companyId)).catch(() => null),
+    loadImageElement(resolveColorLogoUrl(assets, companyId)).catch(() => null),
   ]);
 
   const canvas = document.createElement("canvas");
-  canvas.width = CANVAS_WIDTH;
-  canvas.height = CANVAS_HEIGHT;
+  canvas.width = company.canvas.width;
+  canvas.height = company.canvas.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D tidak didukung pada browser ini.");
 
@@ -457,7 +630,7 @@ export async function exportSlotToBlob(
     template,
     assets,
     { productImg, watermarkImg, colorLogoImg },
-    { showBefore: false, showGrid: false }
+    { showBefore: false, showGrid: false, companyId }
   );
 
   const mime =

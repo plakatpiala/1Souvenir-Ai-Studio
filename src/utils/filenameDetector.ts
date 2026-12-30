@@ -106,9 +106,39 @@ const KEYWORD_RULES: Array<{
     preferredCodes: ["MED"],
     nameHints: ["medali"],
   },
+  // SouvenirMiniatur official categories trained directly from souvenirminiatur.com
+  {
+    pattern:
+      /\b(kendaraan|kapal|ferizy|tanker|truk|truck|dump\s*truck|excavator|bulldozer|alat\s+berat|mobil|motor|support\s+vehicle|vehicle|pesawat|kereta|lokomotif|pajero|komatsu|hino)\b/i,
+    preferredCodes: ["MK", "MC", "SM"],
+    nameHints: ["kendaraan"],
+  },
+  {
+    pattern:
+      /\b(tower|sutet|transmisi|crane|radar|stacker\s+reclaimer|lightning\s+protection|panel\s+surya)\b/i,
+    preferredCodes: ["MT", "MC", "SM"],
+    nameHints: ["tower", "crane"],
+  },
+  {
+    pattern: /\b(jembatan|bridge|ampera|barelang|bailey)\b/i,
+    preferredCodes: ["MJ", "MC", "SM"],
+    nameHints: ["jembatan"],
+  },
+  {
+    pattern:
+      /\b(pertambangan|tambang|migas|drilling\s+rig|rig\s+(offshore|onshore)|rig|pompa\s+angguk|angguk|kilang(\s+minyak)?|spbu|wellhead|tanky|tanki|pabrik(\s+tambang)?|turbin|pltm|gardu\s+listrik|bright\s+gas|sumur\s+tua|bauxite|alumina|batubara)\b/i,
+    preferredCodes: ["MP", "MC", "SM"],
+    nameHints: ["pertambangan", "migas"],
+  },
+  {
+    pattern:
+      /\b(bangunan|gedung|rumah\s+adat|joglo|kantor|masjid|ponpes|laboratorium|kejari|pltp|monumen)\b/i,
+    preferredCodes: ["MB", "MC", "SM"],
+    nameHints: ["bangunan", "gedung"],
+  },
   {
     pattern: /\b(miniatur|miniature|replika|helm\s+ukir)\b/i,
-    preferredCodes: ["SM"],
+    preferredCodes: ["MC", "SM"],
     nameHints: ["miniatur"],
   },
   {

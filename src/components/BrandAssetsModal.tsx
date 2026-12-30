@@ -1,7 +1,15 @@
 import React, { useRef, useState } from "react";
 import { Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import type { BrandAssets, CategoryConfig } from "../types/studio";
-import { DEFAULT_CATEGORIES, DEFAULT_WHATSAPP } from "../utils/studioLogic";
+import {
+  SOUVENIRMINIATUR_LOGO_URL,
+  type CompanyProfile,
+} from "../utils/companies";
+import {
+  DEFAULT_SOUVENIRMINIATUR_ASSETS,
+  DEFAULT_WHATSAPP,
+  getDefaultCategoriesForCompany,
+} from "../utils/studioLogic";
 import {
   OFFICIAL_COLOR_LOGO_URL,
   OFFICIAL_WATERMARK_LOGO_URL,
@@ -9,6 +17,7 @@ import {
 
 interface BrandAssetsModalProps {
   isOpen: boolean;
+  company: CompanyProfile;
   assets: BrandAssets;
   categories: CategoryConfig[];
   onClose: () => void;
@@ -18,12 +27,14 @@ interface BrandAssetsModalProps {
 
 export function BrandAssetsModal({
   isOpen,
+  company,
   assets,
   categories,
   onClose,
   onSaveAssets,
   onSaveCategories,
 }: BrandAssetsModalProps) {
+  const isSouvenirMiniatur = company.id === "souvenirminiatur";
   const [activeTab, setActiveTab] = useState<"assets" | "categories">("assets");
   const [draftAssets, setDraftAssets] = useState<BrandAssets>(assets);
   const [draftCategories, setDraftCategories] = useState<CategoryConfig[]>(categories);
@@ -80,14 +91,42 @@ export function BrandAssetsModal({
   };
 
   const handleSaveAll = () => {
-    onSaveAssets({
-      ...draftAssets,
-      watermarkLogoDataUrl: null,
-      whatsappNumber: draftAssets.whatsappNumber.trim() || DEFAULT_WHATSAPP,
-    });
-    onSaveCategories(draftCategories.length > 0 ? draftCategories : DEFAULT_CATEGORIES);
+    if (isSouvenirMiniatur) {
+      onSaveAssets({
+        ...draftAssets,
+        watermarkLogoDataUrl: null,
+        whatsappNumber:
+          draftAssets.whatsappNumber.trim() ||
+          DEFAULT_SOUVENIRMINIATUR_ASSETS.whatsappNumber,
+        secondaryPhone: (draftAssets.secondaryPhone ?? "").trim(),
+        callLabel:
+          (draftAssets.callLabel ?? "").trim() ||
+          DEFAULT_SOUVENIRMINIATUR_ASSETS.callLabel,
+        email:
+          (draftAssets.email ?? "").trim() ||
+          DEFAULT_SOUVENIRMINIATUR_ASSETS.email,
+        watermarkText:
+          (draftAssets.watermarkText ?? "").trim() ||
+          DEFAULT_SOUVENIRMINIATUR_ASSETS.watermarkText,
+      });
+    } else {
+      onSaveAssets({
+        ...draftAssets,
+        watermarkLogoDataUrl: null,
+        whatsappNumber: draftAssets.whatsappNumber.trim() || DEFAULT_WHATSAPP,
+      });
+    }
+    onSaveCategories(
+      draftCategories.length > 0
+        ? draftCategories
+        : getDefaultCategoriesForCompany(company.id)
+    );
     onClose();
   };
+
+  const defaultLogoUrl = isSouvenirMiniatur
+    ? SOUVENIRMINIATUR_LOGO_URL
+    : OFFICIAL_COLOR_LOGO_URL;
 
   return (
     <div
@@ -99,12 +138,20 @@ export function BrandAssetsModal({
       <div className="w-full max-w-2xl bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[88vh]">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between gap-4">
-          <h2
-            id="modal-assets-title"
-            className="text-sm font-bold text-[#111827]"
-          >
-            Kelola Kode &amp; Aset
-          </h2>
+          <div className="flex items-center gap-2 min-w-0">
+            <h2
+              id="modal-assets-title"
+              className="text-sm font-bold text-[#111827] truncate"
+            >
+              Kelola Kode &amp; Aset
+            </h2>
+            <span className="text-[#D1D5DB]" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-xs font-semibold text-[#B45309] whitespace-nowrap">
+              {company.name}
+            </span>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -126,7 +173,7 @@ export function BrandAssetsModal({
                 : "border-transparent text-[#6B7280] hover:text-[#111827]"
             }`}
           >
-            Logo & Nomor WhatsApp
+            {isSouvenirMiniatur ? "Logo, Kontak & Watermark" : "Logo & Nomor WhatsApp"}
           </button>
           <button
             type="button"
@@ -144,44 +191,116 @@ export function BrandAssetsModal({
         {/* Body */}
         <div className="p-5 overflow-y-auto flex-1">
           {activeTab === "assets" ? (
-            <div className="flex flex-col gap-5">
-              {/* WhatsApp Number */}
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="brand-whatsapp"
-                  className="text-xs font-semibold text-[#111827]"
-                >
-                  Nomor WhatsApp
-                </label>
-                <input
-                  id="brand-whatsapp"
-                  type="text"
-                  value={draftAssets.whatsappNumber}
-                  onChange={(e) =>
-                    setDraftAssets((prev) => ({
-                      ...prev,
-                      whatsappNumber: e.target.value,
-                    }))
-                  }
-                  placeholder="0851 5888 7675"
-                  className="h-9 max-w-xs px-3 font-mono text-xs font-semibold text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
-                />
-              </div>
+            isSouvenirMiniatur ? (
+              <div className="flex flex-col gap-5">
+                {/* Contact Numbers & Email Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="sm-phone-1"
+                      className="text-xs font-semibold text-[#111827]"
+                    >
+                      Nomor Telepon 1
+                    </label>
+                    <input
+                      id="sm-phone-1"
+                      type="text"
+                      value={draftAssets.whatsappNumber}
+                      onChange={(e) =>
+                        setDraftAssets((prev) => ({
+                          ...prev,
+                          whatsappNumber: e.target.value,
+                        }))
+                      }
+                      placeholder="0822 805 805 56"
+                      className="h-9 px-3 font-mono text-xs font-semibold text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
+                    />
+                  </div>
 
-              {/* 2 Logo Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Color Logo */}
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="sm-phone-2"
+                      className="text-xs font-semibold text-[#111827]"
+                    >
+                      Nomor Telepon 2
+                    </label>
+                    <input
+                      id="sm-phone-2"
+                      type="text"
+                      value={draftAssets.secondaryPhone ?? ""}
+                      onChange={(e) =>
+                        setDraftAssets((prev) => ({
+                          ...prev,
+                          secondaryPhone: e.target.value,
+                        }))
+                      }
+                      placeholder="0877 805 805 56"
+                      className="h-9 px-3 font-mono text-xs font-semibold text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="sm-email"
+                      className="text-xs font-semibold text-[#111827]"
+                    >
+                      Email Kanan Bawah
+                    </label>
+                    <input
+                      id="sm-email"
+                      type="text"
+                      value={draftAssets.email ?? ""}
+                      onChange={(e) =>
+                        setDraftAssets((prev) => ({
+                          ...prev,
+                          email: e.target.value,
+                        }))
+                      }
+                      placeholder="souvmin@gmail.com"
+                      className="h-9 px-3 font-mono text-xs text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="sm-watermark-text"
+                      className="text-xs font-semibold text-[#111827]"
+                    >
+                      Teks Watermark Situs
+                    </label>
+                    <input
+                      id="sm-watermark-text"
+                      type="text"
+                      value={draftAssets.watermarkText ?? ""}
+                      onChange={(e) =>
+                        setDraftAssets((prev) => ({
+                          ...prev,
+                          watermarkText: e.target.value,
+                        }))
+                      }
+                      placeholder="www.souvenirminiatur.com"
+                      className="h-9 px-3 font-mono text-xs text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
+                    />
+                  </div>
+                </div>
+
+                {/* SouvenirMiniatur Logo Card */}
                 <div className="rounded-xl border border-[#E5E7EB] p-3.5 flex flex-col gap-3">
-                  <h3 className="text-xs font-bold text-[#111827]">
-                    Logo Utama
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-[#111827]">
+                      Logo Pojok Kanan Atas
+                    </h3>
+                    <span className="font-mono text-[10.5px] text-[#6B7280]">
+                      Garis aksen bawah #FFD400
+                    </span>
+                  </div>
 
                   <div className="h-24 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F9FAFB] flex items-center justify-center p-3 overflow-hidden">
                     <img
-                      src={draftAssets.colorLogoDataUrl || OFFICIAL_COLOR_LOGO_URL}
-                      alt="Preview Logo Utama 1SOUVENIR"
+                      src={draftAssets.colorLogoDataUrl || defaultLogoUrl}
+                      alt="Preview Logo SouvenirMiniatur"
                       referrerPolicy="no-referrer"
-                      className="max-h-14 max-w-full object-contain"
+                      className="max-h-16 max-w-full object-contain"
                     />
                   </div>
 
@@ -216,24 +335,99 @@ export function BrandAssetsModal({
                     )}
                   </div>
                 </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-5">
+                {/* WhatsApp Number */}
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="brand-whatsapp"
+                    className="text-xs font-semibold text-[#111827]"
+                  >
+                    Nomor WhatsApp
+                  </label>
+                  <input
+                    id="brand-whatsapp"
+                    type="text"
+                    value={draftAssets.whatsappNumber}
+                    onChange={(e) =>
+                      setDraftAssets((prev) => ({
+                        ...prev,
+                        whatsappNumber: e.target.value,
+                      }))
+                    }
+                    placeholder="0851 5888 7675"
+                    className="h-9 max-w-xs px-3 font-mono text-xs font-semibold text-[#111827] bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg focus:outline-none focus:border-[#FFA000]"
+                  />
+                </div>
 
-                {/* Watermark Logo (Default Locked) */}
-                <div className="rounded-xl border border-[#E5E7EB] p-3.5 flex flex-col gap-3">
-                  <h3 className="text-xs font-bold text-[#111827]">
-                    Watermark (Default)
-                  </h3>
+                {/* 2 Logo Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Color Logo */}
+                  <div className="rounded-xl border border-[#E5E7EB] p-3.5 flex flex-col gap-3">
+                    <h3 className="text-xs font-bold text-[#111827]">
+                      Logo Utama
+                    </h3>
 
-                  <div className="h-24 rounded-lg border border-dashed border-[#4B5563] bg-[#1F2937] flex items-center justify-center p-3 overflow-hidden">
-                    <img
-                      src={OFFICIAL_WATERMARK_LOGO_URL}
-                      alt="Preview Watermark Resmi 1SOUVENIR"
-                      referrerPolicy="no-referrer"
-                      className="max-h-14 max-w-full object-contain opacity-80"
+                    <div className="h-24 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F9FAFB] flex items-center justify-center p-3 overflow-hidden">
+                      <img
+                        src={draftAssets.colorLogoDataUrl || OFFICIAL_COLOR_LOGO_URL}
+                        alt="Preview Logo Utama 1SOUVENIR"
+                        referrerPolicy="no-referrer"
+                        className="max-h-14 max-w-full object-contain"
+                      />
+                    </div>
+
+                    <input
+                      ref={colorLogoInputRef}
+                      type="file"
+                      accept="image/png,image/webp,image/svg+xml"
+                      className="hidden"
+                      onChange={(e) => handlePngUpload(e.target.files?.[0], "colorLogoDataUrl")}
                     />
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => colorLogoInputRef.current?.click()}
+                        className="studio-btn-secondary flex-1 h-8 px-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        Ganti PNG
+                      </button>
+                      {draftAssets.colorLogoDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftAssets((prev) => ({ ...prev, colorLogoDataUrl: null }))
+                          }
+                          className="studio-btn-secondary h-8 px-2.5 text-xs font-medium rounded-lg cursor-pointer"
+                          title="Kembalikan ke logo default"
+                        >
+                          Default
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Watermark Logo (Default Locked) */}
+                  <div className="rounded-xl border border-[#E5E7EB] p-3.5 flex flex-col gap-3">
+                    <h3 className="text-xs font-bold text-[#111827]">
+                      Watermark (Default)
+                    </h3>
+
+                    <div className="h-24 rounded-lg border border-dashed border-[#4B5563] bg-[#1F2937] flex items-center justify-center p-3 overflow-hidden">
+                      <img
+                        src={OFFICIAL_WATERMARK_LOGO_URL}
+                        alt="Preview Watermark Resmi 1SOUVENIR"
+                        referrerPolicy="no-referrer"
+                        className="max-h-14 max-w-full object-contain opacity-80"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )
           ) : (
             <div className="flex flex-col gap-4">
               {/* Add new category form */}
@@ -367,7 +561,9 @@ export function BrandAssetsModal({
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => setDraftCategories(DEFAULT_CATEGORIES)}
+                  onClick={() =>
+                    setDraftCategories(getDefaultCategoriesForCompany(company.id))
+                  }
                   className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280] hover:text-[#111827] cursor-pointer transition-colors"
                 >
                   <RotateCcw className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />

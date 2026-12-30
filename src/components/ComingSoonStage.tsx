@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Home } from "lucide-react";
+import { ArrowLeft, Clock, LayoutGrid } from "lucide-react";
 import type { CompanyProfile } from "../utils/companies";
 
 interface ComingSoonStageProps {
@@ -68,8 +68,8 @@ export function ComingSoonStage({
             onClick={onGoHome}
             className="studio-btn-secondary h-9 px-3.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFA000]"
           >
-            <Home className="w-3.5 h-3.5 text-[#6B7280]" strokeWidth={1.75} aria-hidden="true" />
-            <span>Kembali ke Beranda</span>
+            <LayoutGrid className="w-3.5 h-3.5 text-[#6B7280]" strokeWidth={1.75} aria-hidden="true" />
+            <span>Pilih Perusahaan</span>
           </button>
 
           <button

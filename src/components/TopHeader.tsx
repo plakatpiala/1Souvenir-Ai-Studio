@@ -4,7 +4,7 @@ import {
   Check,
   ChevronDown,
   FolderCog,
-  Home,
+  LayoutGrid,
   Loader2,
   PanelRightClose,
   PanelRightOpen,
@@ -71,16 +71,16 @@ export function TopHeader({
 
   return (
     <header className="h-14 shrink-0 bg-[#FFFFFF] border-b border-[#EAECEF] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 relative z-30">
-      {/* Left: Home button + Multi-Company Brand Switcher & active product code */}
+      {/* Left: Company Picker button + Multi-Company Brand Switcher & active product code */}
       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onGoHome}
-          title="Kembali ke Beranda Perusahaan"
-          aria-label="Kembali ke Beranda"
+          title="Pilih Perusahaan"
+          aria-label="Pilih Perusahaan"
           className="studio-btn-secondary inline-flex items-center justify-center w-8 h-8 rounded-lg cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#FFA000]"
         >
-          <Home className="w-3.5 h-3.5 text-[#4B5563]" strokeWidth={1.75} aria-hidden="true" />
+          <LayoutGrid className="w-3.5 h-3.5 text-[#4B5563]" strokeWidth={1.75} aria-hidden="true" />
         </button>
 
         <span className="w-px h-4 bg-[#EAECEF] shrink-0" aria-hidden="true" />

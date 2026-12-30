@@ -7,6 +7,7 @@ import {
   DEFAULT_WP_SYNC_ENDPOINT,
   fetchWordPressLastCodesServer,
 } from "./api/_wpSyncCore";
+import { fetchSouvenirMiniaturLastCodesServer } from "./api/_smSyncCore";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,6 +50,12 @@ async function startServer() {
             : "Konfigurasi endpoint WordPress tidak valid.",
       });
     }
+  });
+
+  app.get("/api/sm-last-codes", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    const result = await fetchSouvenirMiniaturLastCodesServer();
+    return res.status(result.status).json(result.body);
   });
 
   if (!isProduction) {

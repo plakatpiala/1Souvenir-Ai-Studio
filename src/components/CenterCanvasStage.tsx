@@ -14,19 +14,22 @@ import type {
   TemplateConfig,
 } from "../types/studio";
 import {
+  getCompanyById,
+  type CompanyId,
+} from "../utils/companies";
+import {
   loadImageElement,
   renderSlotToCanvas,
   resolveColorLogoUrl,
   resolveWatermarkLogoUrl,
 } from "../utils/canvasComposer";
 import {
-  CANVAS_HEIGHT,
-  CANVAS_WIDTH,
   clamp,
   formatProductCode,
 } from "../utils/studioLogic";
 
 interface CenterCanvasStageProps {
+  companyId: CompanyId;
   slots: PhotoSlot[];
   activeSlotIndex: SlotIndex;
   meta: ProductMeta;
@@ -51,6 +54,7 @@ const THUMB_LABELS: Record<SlotIndex, string> = {
 };
 
 interface MiniThumbCanvasProps {
+  companyId: CompanyId;
   slot: PhotoSlot;
   meta: ProductMeta;
   template: TemplateConfig;
@@ -60,6 +64,7 @@ interface MiniThumbCanvasProps {
 }
 
 function MiniThumbCanvas({
+  companyId,
   slot,
   meta,
   template,
@@ -68,6 +73,9 @@ function MiniThumbCanvas({
   onSelect,
 }: MiniThumbCanvasProps) {
   const thumbRef = useRef<HTMLCanvasElement | null>(null);
+  const company = getCompanyById(companyId);
+  const { width: canvasW, thumbWidth, thumbHeight } = company.canvas;
+  const isSquare = company.canvas.width === company.canvas.height;
 
   useEffect(() => {
     let cancelled = false;
@@ -75,15 +83,16 @@ function MiniThumbCanvas({
       try {
         const [productImg, watermarkImg, colorLogoImg] = await Promise.all([
           loadImageElement(slot.imageUrl),
-          loadImageElement(resolveWatermarkLogoUrl(assets)).catch(() => null),
-          loadImageElement(resolveColorLogoUrl(assets)).catch(() => null),
+          loadImageElement(resolveWatermarkLogoUrl(assets, companyId)).catch(() => null),
+          loadImageElement(resolveColorLogoUrl(assets, companyId)).catch(() => null),
         ]);
         if (cancelled || !thumbRef.current) return;
         const ctx = thumbRef.current.getContext("2d");
         if (!ctx) return;
 
+        const scaleFactor = thumbWidth / Math.max(1, canvasW);
         ctx.save();
-        ctx.scale(0.2, 0.2); // 1000x1250 -> 200x250 crisp thumbnail
+        ctx.scale(scaleFactor, scaleFactor);
         renderSlotToCanvas(
           ctx,
           slot,
@@ -91,7 +100,7 @@ function MiniThumbCanvas({
           template,
           assets,
           { productImg, watermarkImg, colorLogoImg },
-          { showBefore: false, showGrid: false }
+          { showBefore: false, showGrid: false, companyId }
         );
         ctx.restore();
       } catch {
@@ -101,7 +110,7 @@ function MiniThumbCanvas({
     return () => {
       cancelled = true;
     };
-  }, [slot, meta, template, assets]);
+  }, [companyId, canvasW, thumbWidth, slot, meta, template, assets]);
 
   return (
     <button
@@ -112,7 +121,9 @@ function MiniThumbCanvas({
       className="group flex flex-col items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFA000] rounded-lg"
     >
       <div
-        className={`w-[56px] aspect-[4/5] rounded-md overflow-hidden transition-all bg-[#FFFFFF] ${
+        className={`w-[56px] ${
+          isSquare ? "aspect-square" : "aspect-[4/5]"
+        } rounded-md overflow-hidden transition-all bg-[#FFFFFF] ${
           isActive
             ? "ring-2 ring-[#FFA000] ring-offset-2 ring-offset-[#F5F6F8] shadow-xs"
             : "border border-[#E5E7EB] opacity-80 group-hover:opacity-100 group-hover:border-[#9CA3AF]"
@@ -120,8 +131,8 @@ function MiniThumbCanvas({
       >
         <canvas
           ref={thumbRef}
-          width={200}
-          height={250}
+          width={thumbWidth}
+          height={thumbHeight}
           className="w-full h-full block"
         />
       </div>
@@ -139,6 +150,7 @@ function MiniThumbCanvas({
 }
 
 export function CenterCanvasStage({
+  companyId,
   slots,
   activeSlotIndex,
   meta,
@@ -158,6 +170,10 @@ export function CenterCanvasStage({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeSlot = slots[activeSlotIndex];
   const productCode = formatProductCode(meta.categoryCode, meta.sequenceNumber);
+  const company = getCompanyById(companyId);
+  const canvasW = company.canvas.width;
+  const canvasH = company.canvas.height;
+  const isSquare = canvasW === canvasH;
 
   const [isDragging, setIsDragging] = useState(false);
   const dragOriginRef = useRef<{
@@ -167,15 +183,15 @@ export function CenterCanvasStage({
     startOffsetY: number;
   } | null>(null);
 
-  // Render main 1000 x 1250 preview canvas whenever state updates
+  // Render live preview canvas whenever state updates
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const [productImg, watermarkImg, colorLogoImg] = await Promise.all([
           loadImageElement(activeSlot.imageUrl),
-          loadImageElement(resolveWatermarkLogoUrl(assets)).catch(() => null),
-          loadImageElement(resolveColorLogoUrl(assets)).catch(() => null),
+          loadImageElement(resolveWatermarkLogoUrl(assets, companyId)).catch(() => null),
+          loadImageElement(resolveColorLogoUrl(assets, companyId)).catch(() => null),
         ]);
         if (cancelled || !canvasRef.current) return;
         const ctx = canvasRef.current.getContext("2d");
@@ -188,7 +204,7 @@ export function CenterCanvasStage({
           template,
           assets,
           { productImg, watermarkImg, colorLogoImg },
-          { showBefore, showGrid }
+          { showBefore, showGrid, companyId }
         );
       } catch {
         // Ignore transient load error
@@ -197,7 +213,7 @@ export function CenterCanvasStage({
     return () => {
       cancelled = true;
     };
-  }, [activeSlot, meta, template, assets, showBefore, showGrid]);
+  }, [companyId, activeSlot, meta, template, assets, showBefore, showGrid]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!activeSlot.imageUrl || showBefore) return;
@@ -214,8 +230,8 @@ export function CenterCanvasStage({
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDragging || !dragOriginRef.current || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const scaleX = CANVAS_WIDTH / Math.max(1, rect.width);
-    const scaleY = CANVAS_HEIGHT / Math.max(1, rect.height);
+    const scaleX = canvasW / Math.max(1, rect.width);
+    const scaleY = canvasH / Math.max(1, rect.height);
 
     const dx = (e.clientX - dragOriginRef.current.clientX) * scaleX;
     const dy = (e.clientY - dragOriginRef.current.clientY) * scaleY;
@@ -317,17 +333,22 @@ export function CenterCanvasStage({
         </button>
       </div>
 
-      {/* Live 4:5 Studio Artboard Canvas */}
+      {/* Live Studio Artboard Canvas (4:5 for 1SOUVENIR, 1:1 for SouvenirMiniatur) */}
       <div className="my-3.5 flex flex-col items-center justify-center w-full">
-        <div className="studio-artboard-frame relative w-full max-w-[440px] aspect-[4/5] rounded-xl overflow-hidden bg-[#FFFFFF]">
+        <div
+          className={`studio-artboard-frame relative w-full ${
+            isSquare ? "max-w-[490px] aspect-square" : "max-w-[440px] aspect-[4/5]"
+          } rounded-xl overflow-hidden bg-[#FFFFFF]`}
+        >
           <canvas
             ref={canvasRef}
             data-testid="studio-main-canvas"
+            data-company-id={companyId}
             data-slot-index={activeSlotIndex}
             data-template-mode={activeSlotIndex === 0 ? "main" : "gallery"}
             data-has-image={Boolean(activeSlot.imageUrl)}
-            width={CANVAS_WIDTH}
-            height={CANVAS_HEIGHT}
+            width={canvasW}
+            height={canvasH}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
@@ -349,9 +370,11 @@ export function CenterCanvasStage({
         >
           <span className="font-medium whitespace-nowrap">{productCode}</span>
           <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap">1000 × 1250 px</span>
+          <span className="whitespace-nowrap">
+            {canvasW} × {canvasH} px
+          </span>
           <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap">4:5</span>
+          <span className="whitespace-nowrap">{company.canvas.aspectLabel}</span>
         </div>
       </div>
 
@@ -363,6 +386,7 @@ export function CenterCanvasStage({
         {slots.map((slot) => (
           <MiniThumbCanvas
             key={slot.id}
+            companyId={companyId}
             slot={slot}
             meta={meta}
             template={template}

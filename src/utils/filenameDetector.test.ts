@@ -4,7 +4,13 @@ import {
   detectProductFromFilenames,
   extractProductKeyFromFilename,
 } from "./filenameDetector";
-import { DEFAULT_CATEGORIES } from "./studioLogic";
+import {
+  DEFAULT_CATEGORIES,
+  DEFAULT_SOUVENIRMINIATUR_CATEGORIES,
+  formatProductCode,
+  getDefaultCategoriesForCompany,
+} from "./studioLogic";
+import { parseSouvenirMiniaturSitemapXml } from "../../api/_smSyncCore";
 
 test("detectProductFromFilenames classifies Plakat Kayu Logam as PK and strips view suffixes for SEO slug", () => {
   const res = detectProductFromFilenames(
@@ -57,6 +63,59 @@ test("detectProductFromFilenames accurately identifies all 20 official plakatpia
     assert.equal(res.categoryCode, expectedCode, `Expected ${expectedCode} for ${name}`);
     assert.equal(res.matchedFromFilename, true);
   }
+});
+
+test("detectProductFromFilenames accurately classifies all 6 official souvenirminiatur.com categories", () => {
+  const smCats = getDefaultCategoriesForCompany("souvenirminiatur");
+  assert.equal(smCats.length, DEFAULT_SOUVENIRMINIATUR_CATEGORIES.length);
+  assert.equal(smCats.length, 6);
+  assert.equal(smCats[0].code, "MP");
+  assert.equal(formatProductCode(smCats[0].code, smCats[0].lastNumber + 1), "MP 147");
+
+  const cases: Array<[string, string]> = [
+    ["Miniatur Rig Offshore Pertamina Drilling Services.jpg", "MP"],
+    ["Miniatur SPBU Pertamina Operation Sumbagut.jpg", "MP"],
+    ["Miniatur Gardu Listrik PT PLN Kalimantan.jpg", "MP"],
+    ["Miniatur Pompa Angguk Pertamina EP.jpg", "MP"],
+    ["Miniatur Rumah Adat Minang PT Prima Komponen.jpg", "MB"],
+    ["Miniatur Gedung Kantor Pusat Bank Mandiri.jpg", "MB"],
+    ["Miniatur Kapal Ferizy PT ASDP Indonesia.jpg", "MK"],
+    ["Miniatur Excavator Komatsu Pertambangan.jpg", "MK"],
+    ["Miniatur Tower PT PLN Jawa Tengah.jpg", "MT"],
+    ["Miniatur Crane PT Meratus Line.jpg", "MT"],
+    ["Miniatur Jembatan Gantung Suramadu.jpg", "MJ"],
+    ["Miniatur Pipa Gas PT Perusahaan Gas Negara.jpg", "MC"],
+    ["Souvenir Miniatur Ban Custom Sumber Berkah.jpg", "MC"],
+  ];
+
+  for (const [name, expectedCode] of cases) {
+    const res = detectProductFromFilenames([name], "", smCats);
+    assert.equal(res.categoryCode, expectedCode, `Expected ${expectedCode} for ${name}`);
+    assert.equal(res.matchedFromFilename, true);
+  }
+});
+
+test("parseSouvenirMiniaturSitemapXml extracts highest live code numbers per official prefix", () => {
+  const sampleXml = `
+    <urlset>
+      <url><loc>https://souvenirminiatur.com/produk/mp144-miniatur-rig-offshore-pertamina/</loc></url>
+      <url><loc>https://souvenirminiatur.com/produk/mp146-miniatur-pabrik-alur-produksi-bauxite/</loc></url>
+      <url><loc>https://souvenirminiatur.com/produk/mb160-miniatur-rumah-adat-minang/</loc></url>
+      <url><loc>https://souvenirminiatur.com/produk/mk99-miniatur-kapal-ferizy-pt-asdp/</loc></url>
+      <url><loc>https://souvenirminiatur.com/produk/mc59-souvenir-miniatur-ban-custom/</loc></url>
+      <url><loc>https://souvenirminiatur.com/produk/mt46-miniatur-tower-pln-jawa-tengah/</loc></url>
+      <url><loc>https://souvenirminiatur.com/produk/mj17-miniatur-jembatan-gantung/</loc></url>
+      <url><loc>https://souvenirminiatur.com/produk/sm646-legacy/</loc></url>
+    </urlset>
+  `;
+  const parsed = parseSouvenirMiniaturSitemapXml(sampleXml);
+  assert.deepEqual(parsed.MP, { last: 146, next: 147 });
+  assert.deepEqual(parsed.MB, { last: 160, next: 161 });
+  assert.deepEqual(parsed.MK, { last: 99, next: 100 });
+  assert.deepEqual(parsed.MC, { last: 59, next: 60 });
+  assert.deepEqual(parsed.MT, { last: 46, next: 47 });
+  assert.deepEqual(parsed.MJ, { last: 17, next: 18 });
+  assert.equal(parsed.SM, undefined);
 });
 
 test("extractProductKeyFromFilename groups underscore and numbered shots to the same product key", () => {

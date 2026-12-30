@@ -61,9 +61,13 @@ export interface CategoryConfig {
 }
 
 export interface BrandAssets {
-  watermarkLogoDataUrl: string | null; // Custom monochrome PNG
+  watermarkLogoDataUrl: string | null; // Custom monochrome PNG (1SOUVENIR)
   colorLogoDataUrl: string | null; // Custom color PNG
-  whatsappNumber: string; // Default: "0851 5888 7675"
+  whatsappNumber: string; // Primary WhatsApp / phone number
+  secondaryPhone?: string; // Secondary phone number (e.g. SouvenirMiniatur)
+  callLabel?: string; // Call-to-action label above phones (e.g. "call us now")
+  email?: string; // Brand contact email (e.g. "souvmin@gmail.com")
+  watermarkText?: string; // Horizontal text watermark (e.g. "www.souvenirminiatur.com")
 }
 
 export interface AiAnalysisResult {

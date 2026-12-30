@@ -302,10 +302,10 @@ export function LeftSlotsPanel({
                 }}
                 className={`group rounded-xl border transition-all ${
                   isDropTarget
-                    ? "border-[#FFA000] bg-[#FFFBF2] ring-2 ring-[#FFA000]/20"
+                    ? "border-[#9CA3AF] bg-[#F3F4F6]"
                     : isSelected
-                    ? "border-[#FFA000] bg-[#FFFBF2] shadow-[0_1px_2px_rgba(255,160,0,0.08)]"
-                    : "border-[#E5E7EB] bg-[#FFFFFF] hover:border-[#D1D5DB] hover:bg-[#FAFAFB]"
+                    ? "border-transparent bg-[#F3F4F6] hover:border-[#D1D5DB]"
+                    : "border-transparent bg-[#FAFAFB] hover:border-[#D1D5DB] hover:bg-[#FFFFFF]"
                 }`}
               >
                 <div className="px-2 py-2 flex items-center gap-1.5">

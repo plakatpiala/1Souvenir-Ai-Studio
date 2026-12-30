@@ -726,3 +726,51 @@ export async function fetchWordPressLastCodesFromServer(): Promise<{
     data: parseWordPressSyncResponse(body),
   };
 }
+
+/**
+ * Fetches live latest product sequence numbers for SouvenirMiniatur from
+ * /api/sm-last-codes (synced directly from souvenirminiatur.com).
+ */
+export async function fetchSouvenirMiniaturLastCodesFromServer(): Promise<{
+  data: WordPressSyncResponse | null;
+  error?: string;
+}> {
+  let response: Response;
+  try {
+    response = await fetch("/api/sm-last-codes", {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+  } catch {
+    return {
+      data: null,
+      error: "Gagal menghubungi rute server /api/sm-last-codes.",
+    };
+  }
+
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
+  if (!response.ok || !body) {
+    return {
+      data: null,
+      error: `Server merespons HTTP ${response.status}.`,
+    };
+  }
+
+  try {
+    return {
+      data: parseWordPressSyncResponse(body),
+    };
+  } catch {
+    return {
+      data: null,
+      error: "Format kode souvenirminiatur.com tidak valid.",
+    };
+  }
+}
